@@ -70,7 +70,8 @@ function review(pr, t) {
 }
 
 function queue(entry, t) {
-  const n = `佇列第 ${entry.position + 1} 位`;
+  // GitHub 給的位置本來就從 1 開始。
+  const n = `佇列第 ${entry.position} 位`;
   switch (entry.state) {
     case "AWAITING_CHECKS": return [`${n}・跑 CI`, t.ansi3];
     case "MERGEABLE": return [`${n}・可合併`, t.ansi2];
@@ -174,6 +175,10 @@ export default class GhPrs extends View {
         if (r.code !== 0) throw new Error(r.stderr.trim() || `gh 結束碼 ${r.code}`);
         const data = JSON.parse(r.stdout).data;
         this.mine = data.mine.nodes.filter((n) => n?.url);
+        // 有 merge queue 的 repo 按合併只是排進佇列，PR 還開著；這種就不要再藏。
+        for (const pr of this.mine) {
+          if (pr.mergeQueueEntry || pr.autoMergeRequest) this.gone.delete(pr.url);
+        }
         this.error = null;
         this.updated = new Date();
       } catch (e) {
