@@ -2,6 +2,24 @@
 
 [herdr](https://herdr.dev) 的 mod。每個 mod 放在 `mods/<名稱>/`。
 
+> **安裝注意事項：先複製一份自己的版面再裝。**
+>
+> herdr 每次開啟都會把內建版面（`main`、`terminals`、`win98`）還原成原廠的樣子。面板放在內建版面裡的話，重開機或重開 herdr 後面板就不見了，mod 看起來像失效。mod 的檔案其實還在，只是沒放在畫面上。
+>
+> 所以裝 mod、或自己改版面之前，先複製一份版面，之後只改複製的那份：
+>
+> ```sh
+> herdr-app do layout.clone --name main --as c-main
+> ```
+>
+> 用 `install.ps1` 安裝的話，它會自動幫你做這件事。手動安裝就要自己先跑上面這行。
+>
+> 如果面板已經不見了，跑這行切回自己的版面：
+>
+> ```sh
+> herdr-app do layout.switch --name c-main
+> ```
+
 | 名稱 | 功能 |
 |---|---|
 | [c-pr](#c-prgithub-pr-面板) | 右側面板，列出我開的 PR，顯示 CI、review、能不能合併。可以點開看說明，直接合併。 |
