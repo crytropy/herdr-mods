@@ -28,6 +28,12 @@
 
 安裝方式在最下面的[安裝](#安裝)。
 
+`tools/` 放的不是 mod，是搭配 herdr 用的小工具：
+
+| 名稱 | 功能 |
+|---|---|
+| [herdr-open.vbs](#檔案總管右鍵開啟windows) | 檔案總管右鍵選單「在 herdr 開啟」的範例腳本，用那個資料夾開一個新 space。 |
+
 ## c-pr：GitHub PR 面板
 
 右側面板，列出自己開、還沒關的 PR，每 30 秒更新：
@@ -94,42 +100,23 @@ herdr 重開後，面板會記得上次選的 repo、筆數、哪些母票收起
 
 這不是 mod。它在檔案總管的右鍵選單加一個「在 herdr 開啟」：herdr 會用那個資料夾開一個新 space，然後跳到最前面。
 
-1. 建一個 `herdr-open.vbs`，放在哪裡都可以。下面用 `C:\herdr-open\herdr-open.vbs` 當例子：
+1. 把 [`tools/herdr-open.vbs`](tools/herdr-open.vbs) 複製到一個固定的位置，例如 `~/.config/herdr-app/`。直接用 repo 裡的也可以，但之後搬動或刪掉 repo，右鍵選單就會失效。下面用 `C:\Users\<你>\.config\herdr-app\herdr-open.vbs` 當例子。
 
-   ```vb
-   Set sh = CreateObject("WScript.Shell")
-   exe = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe")
-   folder = WScript.Arguments(0)
-   If Right(folder, 1) = "\" Then folder = folder & "."
+   這個腳本做的事：
 
-   ' herdr 沒開就先開，最多等 15 秒讓視窗出來
-   Set wmi = GetObject("winmgmts:\\.\root\cimv2")
-   If wmi.ExecQuery("SELECT * FROM Win32_Process WHERE Name='herdr-app.exe'").Count = 0 Then
-     sh.Run """" & exe & """", 1, False
-     For i = 1 To 75
-       WScript.Sleep 200
-       If sh.AppActivate("Herdr") Then Exit For
-     Next
-     WScript.Sleep 1500
-   End If
-
-   sh.Run """" & exe & """ do space.new --folder """ & folder & """", 0, True
-   WScript.Sleep 300
-   sh.AppActivate "Herdr"
-   ```
-
-   - 用 VBS 是因為它跑的時候不會跳出黑色視窗。
-   - 只用 `herdr-app do space.new` 的話，space 會開，但 herdr 視窗不會跳到前面。`AppActivate` 就是用來把它拉到前面。
+   - herdr 沒開的話，先打開 herdr，等視窗出來（最多 15 秒），再多等 1.5 秒讓 herdr 準備好。herdr 視窗關著時，`herdr-app do` 沒有視窗可以傳指令。
+   - 用 `herdr-app do space.new --folder` 以那個資料夾開一個新 space。
+   - 用 `AppActivate` 把 herdr 視窗拉到最前面。只跑 `space.new` 的話，space 會開，但視窗不會跳到前面。
    - 在 `D:\` 這種磁碟根目錄按右鍵時，路徑結尾的 `\` 會把引號弄壞，所以補一個 `.`。
-   - herdr 視窗關著時，`herdr-app do` 沒有視窗可以傳指令，所以腳本會先打開 herdr。視窗出來後再等 1.5 秒，讓 herdr 準備好。
+   - 用 VBS 是因為它跑的時候不會跳出黑色視窗。
 
 2. 在 PowerShell 跑下面四行，加進右鍵選單。路徑換成你放 `herdr-open.vbs` 的位置。`--%` 讓 PowerShell 不要改動後面的引號：
 
    ```powershell
    reg --% add "HKCU\Software\Classes\Directory\Background\shell\herdr" /ve /d "在 herdr 開啟" /f
-   reg --% add "HKCU\Software\Classes\Directory\Background\shell\herdr\command" /ve /d "wscript.exe \"C:\herdr-open\herdr-open.vbs\" \"%V\"" /f
+   reg --% add "HKCU\Software\Classes\Directory\Background\shell\herdr\command" /ve /d "wscript.exe \"C:\Users\<你>\.config\herdr-app\herdr-open.vbs\" \"%V\"" /f
    reg --% add "HKCU\Software\Classes\Directory\shell\herdr" /ve /d "在 herdr 開啟" /f
-   reg --% add "HKCU\Software\Classes\Directory\shell\herdr\command" /ve /d "wscript.exe \"C:\herdr-open\herdr-open.vbs\" \"%V\"" /f
+   reg --% add "HKCU\Software\Classes\Directory\shell\herdr\command" /ve /d "wscript.exe \"C:\Users\<你>\.config\herdr-app\herdr-open.vbs\" \"%V\"" /f
    ```
 
    - `Directory\Background`：在資料夾裡面的空白處按右鍵。
@@ -138,7 +125,7 @@ herdr 重開後，面板會記得上次選的 repo、筆數、哪些母票收起
 用法：在檔案總管按右鍵，選「顯示其他選項」（或按 `Shift+F10`），再選「在 herdr 開啟」。
 
 - herdr 沒開的話，會先自動打開。
-- herdr 縮到最小的時候，視窗不會自己彈回來，要點工作列叫出來。
+- **注意：herdr 縮到最小的時候，用右鍵開啟不會主動切回 herdr。** space 會照樣開好，但視窗留在工作列，要自己點工作列叫出來。
 
 移除：
 
