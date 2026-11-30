@@ -13,9 +13,27 @@ const KEY_FOLDED = "c-issue.folded";
 const KEY_ORDER = "c-issue.order";
 const KEY_MARKS = "c-issue.marks";
 const INDENT = 14;
-// 記號的顏色，照點的順序輪：紅、黃、綠，再點一次就拿掉。
-const MARKS = ["ansi1", "ansi3", "ansi2"];
+// 記號是數字：左鍵 +1，右鍵歸零。顏色是紅色漸層，1 最紅，越大越淡，到 FADE 之後不再變淡。
+const MARK_MAX = 99;
+const FADE = 5;
 const DRAG = 4;
+
+function rgb(hex) {
+  let h = String(hex ?? "").replace("#", "");
+  if (h.length === 3) h = [...h].map((c) => c + c).join("");
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
+}
+
+// 把 a 往 b 混 k（0～1）。
+function mix(a, b, k) {
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function light(hex) {
+  const [r, g, b] = rgb(hex);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}
 
 async function config() {
   const text = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
@@ -324,13 +342,21 @@ export default class GhIssues extends View {
     cx.notify();
   }
 
-  // 記號存的是 1 起算的第幾個顏色；沒有記號就不存。
-  paint(url, cx) {
-    const next = (Number(this.marks[url]) || 0) + 1;
-    if (next > MARKS.length) delete this.marks[url];
+  // 記號存的是數字；歸零就不存。
+  paint(url, delta, cx) {
+    const next = delta === 0 ? 0 : Math.min(MARK_MAX, (Number(this.marks[url]) || 0) + delta);
+    if (next <= 0) delete this.marks[url];
     else this.marks[url] = next;
     save(KEY_MARKS, JSON.stringify(this.marks));
     cx.notify();
+  }
+
+  badge(n, t) {
+    if (!n) return div().w(8).h(8).rounded(4).border(1).border_color(t.dim);
+    const bg = mix(t.ansi1, t.chrome, (Math.min(n, FADE) - 1) / FADE);
+    return div().min_w(14).h(14).px(3).rounded(7).flex().items_center().justify_center()
+      .bg(bg).text_size(9.5).font_semibold().text_color(light(bg) ? "#000000" : "#ffffff")
+      .child(String(n));
   }
 
   press(node, e) {
@@ -420,7 +446,7 @@ export default class GhIssues extends View {
     const there = issue.repository?.nameWithOwner;
     const number = node.outside && there && there !== this.repo ? `${there}#${issue.number}` : `#${issue.number}`;
     const closed = node.outside && issue.state === "CLOSED";
-    const mark = MARKS[Number(this.marks[issue.url]) - 1];
+    const mark = Number(this.marks[issue.url]) || 0;
     const dragging = this.drag?.active && this.drag.url === issue.url;
     return h_flex().id(`row-${issue.url}`).relative().items_start().pl(2 + depth * INDENT)
       .hover((s) => s.bg(t.hover))
@@ -435,11 +461,10 @@ export default class GhIssues extends View {
         .when(hasKids, (el) => el.cursor_pointer().hover((s) => s.text_color(t.foreground))
           .on_click((_e, cx) => { if (!this.skipClick) this.fold(issue.url, cx); }))
         .child(hasKids ? (open ? "▾" : "▸") : ""))
-      .child(div().id(`mark-${issue.url}`).flex_none().w(14).pt(10).pb(6).cursor_pointer()
-        .on_click((_e, cx) => { if (!this.skipClick) this.paint(issue.url, cx); })
-        .child(div().w(8).h(8).rounded(4)
-          .when(Boolean(mark), (el) => el.bg(t[mark]))
-          .when(!mark, (el) => el.border(1).border_color(t.dim))))
+      .child(h_flex().id(`mark-${issue.url}`).flex_none().w(22).h(26).items_center().justify_center().cursor_pointer()
+        .on_click((_e, cx) => { if (!this.skipClick) this.paint(issue.url, 1, cx); })
+        .on_mouse_down("right", (_e, cx) => this.paint(issue.url, 0, cx))
+        .child(this.badge(mark, t)))
       .child(v_flex().id(`issue-${issue.url}`).flex_1().min_w(0).pr(12).py(5).gap(2).cursor_pointer()
         .on_click(() => { if (!this.skipClick) this.show(issue); })
         .child(h_flex().gap(6)
