@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "貼上外部截圖",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 360, "height": 56 },
+  "palette": [
+    { "title": "貼上外部截圖（c-clip）", "command": "mod.open", "args": { "name": "c-clip" }, "words": "clip clipboard screenshot snipaste 截圖 剪貼簿 貼上 圖片" }
+  ]
+}
