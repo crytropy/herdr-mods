@@ -25,7 +25,7 @@
 | [c-pr](#c-prgithub-pr-面板) | 右側面板，列出我開的 PR，顯示 CI、review、能不能合併。可以點開看說明，直接合併。 |
 | [c-issue](#c-issuegithub-issue-面板) | 右側面板，列出指定 repo 的 open issue，子票排在母票下面，標出被擋住的 issue。可以拖曳排序、做數字記號、點開看內文。 |
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
-| [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，在終端機貼上路徑給 Claude。只能在 Windows 用。 |
+| [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
 
 安裝方式在最下面的[安裝](#安裝)。
 
@@ -104,13 +104,17 @@ c-shot 只能截 herdr 自己的畫面。c-clip 讓你把 herdr 以外的截圖�
 1. 用任何工具截圖，把圖複製到剪貼簿。
    - Snipaste：框選完按 `Ctrl+C`。按 `Ctrl+S` 存檔或按 `F3` 釘圖的話，圖不會進剪貼簿。
    - Windows 內建：`Win+Shift+S`，截完圖就在剪貼簿裡。
-2. 點一下要貼上的終端機，按 `Ctrl+Alt+V`，或從指令面板找「貼上外部截圖（c-clip）」。
+2. 點一下要貼上的終端機，按 `Ctrl+V`，或從指令面板找「貼上外部截圖（c-clip）」。
 3. c-clip 把圖存成 `~/.config/herdr-app/c-shot/clip-<時間>.png`，然後在終端機貼上一行字，例如 `看截圖 C:\...\clip-20261130-155814.png：`。不會按 Enter。
 4. 接著打你要改什麼，再送出。Claude 會讀那張圖。
 
-剪貼簿裡沒有圖的話，c-clip 跳出「剪貼簿裡沒有圖片」，不貼任何東西。
+剪貼簿裡沒有圖的話，`Ctrl+V` 照常貼上：
 
-c-clip 用剪貼簿傳那行字，所以貼完後剪貼簿裡是那行字，不是圖。截圖不會自動刪除，和 c-shot 的截圖放在同一個資料夾。
+- 剪貼簿是文字：貼上文字。
+- 剪貼簿是檔案總管複製的檔案：跟原本一樣，當作拖曳檔案進來。
+- 終端機在另一台機器上：交給 herdr 原本的 `terminal.paste_image`，c-clip 不處理。
+
+c-clip 用剪貼簿傳那行字，所以貼完圖後剪貼簿裡是那行字，不是圖。截圖不會自動刪除，和 c-shot 的截圖放在同一個資料夾。
 
 ## 檔案總管右鍵開啟（Windows）
 
@@ -249,11 +253,11 @@ powershell -ExecutionPolicy Bypass -File mods\c-shot\install.ps1
 powershell -ExecutionPolicy Bypass -File mods\c-clip\install.ps1
 ```
 
-安裝程式會把 `Ctrl+Alt+V` 加進 `keys.json`。這個鍵已經有別的用途的話，它不會改，只會提醒你。
+安裝程式會把 `keys.json` 裡 `terminal` 區段的 `Ctrl+V` 從 `terminal.paste_image` 改成 c-clip。`Ctrl+V` 原本設成別的用途的話，它不會改，只會提醒你。舊版裝過的 `Ctrl+Alt+V` 會被拿掉。
 
 **手動安裝：**
 
 1. 把 `mods/c-clip/` 裡的 `main.js`、`mod.json`、`jsconfig.json` 複製到 `~/.config/herdr-app/mods/c-clip/`。
-2. 在 `~/.config/herdr-app/keys.json` 的 `global` 加上 `"ctrl-alt-v": "mod.open:c-clip"`。
+2. 在 `~/.config/herdr-app/keys.json` 的 `terminal` 把 `"ctrl-v"` 設成 `"mod.open:c-clip"`。
 
 不設快捷鍵也可以，從指令面板找「貼上外部截圖（c-clip）」。
