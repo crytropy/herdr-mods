@@ -13,9 +13,10 @@ const KEY_FOLDED = "c-issue.folded";
 const KEY_ORDER = "c-issue.order";
 const KEY_MARKS = "c-issue.marks";
 const INDENT = 14;
-// 記號是數字：左鍵 +1，右鍵歸零。顏色是紅色漸層，1 最紅，越大越淡，到 FADE 之後不再變淡。
-const MARK_MAX = 99;
-const FADE = 5;
+// 記號是數字 1～MARK_MAX：左鍵 +1，右鍵歸零。顏色是紅色漸層，每個數字一種濃淡，1 最紅，MARK_MAX 最淡。
+// FADE 是最淡那一格往面板底色混的比例，留一點紅才看得出來。
+const MARK_MAX = 10;
+const FADE = 0.75;
 const DRAG = 4;
 
 function rgb(hex) {
@@ -353,7 +354,8 @@ export default class GhIssues extends View {
 
   badge(n, t) {
     if (!n) return div().w(8).h(8).rounded(4).border(1).border_color(t.dim);
-    const bg = mix(t.ansi1, t.chrome, (Math.min(n, FADE) - 1) / FADE);
+    n = Math.min(n, MARK_MAX);
+    const bg = mix(t.ansi1, t.chrome, (n - 1) / (MARK_MAX - 1) * FADE);
     return div().min_w(14).h(14).px(3).rounded(7).flex().items_center().justify_center()
       .bg(bg).text_size(9.5).font_semibold().text_color(light(bg) ? "#000000" : "#ffffff")
       .child(String(n));
