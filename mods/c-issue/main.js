@@ -14,7 +14,7 @@ const KEY_ORDER = "c-issue.order";
 const KEY_MARKS = "c-issue.marks";
 const INDENT = 14;
 // 記號是數字 1～10：左鍵 +1，右鍵歸零。每個數字一個固定的紅色，1 最深，10 最淺。
-const SHADES = ["#5C0A12", "#8A121C", "#B81D24", "#DC2626", "#EF4444", "#F87171", "#FCA5A5", "#FECACA", "#FEE2E2", "#FEF2F2"];
+const SHADES = ["#5C0A12", "#8A121C", "#B81D24", "#DC2626", "#EF4444", "#F87171", "#FCA5A5", "#FECACA", "#FCD0D0", "#F9D9D9"];
 const MARK_MAX = SHADES.length;
 const DRAG = 4;
 
