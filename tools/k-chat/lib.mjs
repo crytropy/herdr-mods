@@ -382,7 +382,15 @@ export function turnFrom(s, c, last) {
 export function save(statePath, s) {
   const tmp = `${statePath}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
-  fs.renameSync(tmp, statePath);
+  // herdr-mods fork: on Windows the rename fails (EPERM/EBUSY/EACCES) while the window has the
+  // state file open for its once-a-second read. Wait 50 ms and try again, up to 1 s in all.
+  for (let i = 0; ; i += 1) {
+    try { fs.renameSync(tmp, statePath); return; }
+    catch (e) {
+      if (i >= 19 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
 }
 export const load = (statePath) => {
   const s = JSON.parse(fs.readFileSync(statePath, "utf8"));
