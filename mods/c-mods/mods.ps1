@@ -1,91 +1,61 @@
 # c-mods helper. Prints JSON for the mod manager window.
-#   -Action list   : every mod in <AppHome>\mods and <Repo>\mods, compared
-#   -Action update : copy <Repo>\mods\<Name> into <AppHome>\mods\<Name> (not install.ps1)
+#   -Action list   : the mods you added (not Herdr's), running or stopped
+#   -Action stop   : move <AppHome>\mods\<Name> to <AppHome>\mods-disabled\<Name>
+#   -Action start  : move it back
+#   -Action delete : remove it, from either place
 param(
     [string]$Action = 'list',
     [string]$AppHome,
-    [string]$Repo,
-    [string]$Layout,
     [string]$Name
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 
-$installedDir = Join-Path $AppHome 'mods'
-$repoDir = if ($Repo) { Join-Path $Repo 'mods' } else { $null }
-# jsconfig.json is herdr's own once installed; install.ps1 only runs from the repo.
-$skip = @('install.ps1', 'jsconfig.json')
-$text = @('.js', '.json', '.svg', '.md', '.ps1', '.txt', '')
-
-# Same content, ignoring CRLF vs LF (git on Windows checks text out as CRLF).
-function Test-Same($a, $b) {
-    if ($text -contains [IO.Path]::GetExtension($a).ToLower()) {
-        return ([IO.File]::ReadAllText($a) -replace "`r", '') -eq ([IO.File]::ReadAllText($b) -replace "`r", '')
-    }
-    return (Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash
-}
+$on = Join-Path $AppHome 'mods'
+$off = Join-Path $AppHome 'mods-disabled'
 
 function Read-Json($path) {
     try { return Get-Content -Raw -Encoding UTF8 $path | ConvertFrom-Json } catch { return $null }
 }
 
-# Files a mod ships from the repo, relative to its folder.
-function Get-RepoFiles($dir) {
-    Get-ChildItem -Recurse -File $dir | Where-Object { $skip -notcontains $_.Name } |
-        ForEach-Object { $_.FullName.Substring($dir.Length + 1) }
-}
+# Herdr's own mods are in installed.json; Herdr puts them back on every start anyway.
+$shipped = Read-Json (Join-Path $AppHome 'installed.json')
+function Test-Shipped($n) { $null -ne $shipped -and $null -ne $shipped.PSObject.Properties[$n] }
 
-# "same", "changed" or "missing" (not installed yet).
-function Compare-Mod($name) {
-    $src = Join-Path $repoDir $name
-    $dst = Join-Path $installedDir $name
-    if (-not (Test-Path $dst)) { return 'missing' }
-    foreach ($rel in Get-RepoFiles $src) {
-        $to = Join-Path $dst $rel
-        if (-not (Test-Path $to)) { return 'changed' }
-        if (-not (Test-Same (Join-Path $src $rel) $to)) { return 'changed' }
-    }
-    return 'same'
-}
-
-if ($Action -eq 'update') {
-    $src = Join-Path $repoDir $Name
-    if (-not $Name -or -not (Test-Path $src)) { throw "no such mod in repo: $Name" }
-    $dst = Join-Path $installedDir $Name
-    foreach ($rel in Get-RepoFiles $src) {
-        $to = Join-Path $dst $rel
-        New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
-        Copy-Item -Force (Join-Path $src $rel) $to
+if ($Action -ne 'list') {
+    if (-not $Name -or $Name -match '[\\/:]|^\.' -or $Name -eq 'c-mods' -or (Test-Shipped $Name)) { throw "can't change this mod: $Name" }
+    $running = Join-Path $on $Name
+    $stopped = Join-Path $off $Name
+    switch ($Action) {
+        'stop' {
+            if (Test-Path $stopped) { throw "$Name is already in mods-disabled" }
+            New-Item -ItemType Directory -Force $off | Out-Null
+            Move-Item $running $stopped
+        }
+        'start' {
+            if (Test-Path $running) { throw "$Name is already in mods" }
+            Move-Item $stopped $running
+        }
+        'delete' {
+            foreach ($p in $running, $stopped) { if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
+        }
+        default { throw "unknown action: $Action" }
     }
     '{"ok":true}'
     return
 }
 
-$shipped = Read-Json (Join-Path $AppHome 'installed.json')
-$layoutText = ''
-if ($Layout) {
-    $lp = Join-Path $AppHome "layouts\$Layout.json"
-    if (Test-Path $lp) { $layoutText = [IO.File]::ReadAllText($lp) }
-}
-
-$names = @()
-if (Test-Path $installedDir) { $names += Get-ChildItem -Directory $installedDir | ForEach-Object Name }
-if ($repoDir -and (Test-Path $repoDir)) { $names += Get-ChildItem -Directory $repoDir | ForEach-Object Name }
-$names = $names | Sort-Object -Unique
-
-$out = foreach ($n in $names) {
-    $inst = Join-Path $installedDir $n
-    $src = if ($repoDir) { Join-Path $repoDir $n } else { $null }
-    $inRepo = $src -and (Test-Path $src)
-    $meta = if (Test-Path (Join-Path $inst 'mod.json')) { Read-Json (Join-Path $inst 'mod.json') } elseif ($inRepo) { Read-Json (Join-Path $src 'mod.json') } else { $null }
-    [pscustomobject]@{
-        name      = $n
-        title     = if ($meta -and $meta.title) { [string]$meta.title } else { $null }
-        installed = Test-Path $inst
-        shipped   = $null -ne $shipped -and $null -ne $shipped.PSObject.Properties[$n]
-        inLayout  = $layoutText -match ('"mod"\s*:\s*"' + [regex]::Escape($n) + '"')
-        repo      = if ($inRepo) { Compare-Mod $n } else { $null }
-        installer = [bool]($inRepo -and (Test-Path (Join-Path $src 'install.ps1')))
+$out = foreach ($dir in @(@{ path = $on; running = $true }, @{ path = $off; running = $false })) {
+    if (-not (Test-Path $dir.path)) { continue }
+    foreach ($d in Get-ChildItem -Directory $dir.path) {
+        if (Test-Shipped $d.Name) { continue }
+        $meta = Read-Json (Join-Path $d.FullName 'mod.json')
+        [pscustomobject]@{
+            name    = $d.Name
+            title   = if ($meta -and $meta.title) { [string]$meta.title } else { $null }
+            running = $dir.running
+            path    = $d.FullName
+        }
     }
 }
-ConvertTo-Json -Compress -InputObject @($out)
+ConvertTo-Json -Compress -InputObject @($out | Sort-Object name)

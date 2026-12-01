@@ -1,11 +1,12 @@
 // c-mods: the mod manager.
 // With props { footer: true } it is the sidebar footer (in place of workspace-chrome's):
-// Mods, Settings and Add machine. Opened as a dialog (mod.open) it lists every mod:
-// mine or Herdr's, shown in the layout or not, errors, and what the repo has that's newer.
+// Mods, Settings and Add machine. Opened as a dialog (mod.open) it lists the mods you
+// added (not Herdr's): running or stopped, errors; stop, start, delete, open the folder.
+// Stopping moves the folder to <appHome>/mods-disabled and hides its layout blocks.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { theme, run, props, closeOverlay, exec, appHome, readTextFile, shared, layout, updates, notify } from "herdr";
+import { theme, run, props, closeOverlay, exec, appHome, readTextFile, layout, updates, notify, checking } from "herdr";
 
 const ME = "c-mods";
 const win = (p) => p.replace(/\//g, "\\");
@@ -17,6 +18,14 @@ function find(node, id) {
     if (found) return found;
   }
   return null;
+}
+
+// Every layout block showing this mod, floating ones too.
+function blocks(node, name, out = []) {
+  if (!node) return out;
+  if (node.content?.mod === name && node.id) out.push(node);
+  for (const child of [...(node.children ?? []), ...(node.floating ?? [])]) blocks(child, name, out);
+  return out;
 }
 
 // The sidebar's rail goes by its width, as in workspace-chrome.
@@ -32,8 +41,17 @@ async function repoPath() {
   }
 }
 
+// The repo's GitHub page, from its origin remote.
+async function githubUrl(repo) {
+  if (!repo) return null;
+  const r = await exec("git", ["remote", "get-url", "origin"], { cwd: repo }).catch(() => null);
+  const url = r?.code === 0 ? r.stdout.trim() : "";
+  const m = /github\.com[:/]([^/]+)\/(.+?)(\.git)?$/.exec(url);
+  return m ? `https://github.com/${m[1]}/${m[2]}` : null;
+}
+
 async function script(args) {
-  const r = await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", win(`${appHome()}/mods/${ME}/mods.ps1`), ...args], { timeout: 60000 });
+  const r = await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", win(`${appHome()}/mods/${ME}/mods.ps1`), "-AppHome", win(appHome()), ...args], { timeout: 60000 });
   if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim().split("\n").pop() || "mods.ps1 failed");
   return JSON.parse(r.stdout);
 }
@@ -54,23 +72,21 @@ async function errors(names) {
   return out;
 }
 
-class Footer {
-  static render() {
-    const t = theme();
-    const collapsed = narrow();
-    const row = (id, icon, label, dim, action) => h_flex().id(id).h(28).px(8).gap(9).items_center().rounded(8)
-      .when(collapsed, el => el.relative().w(32).px(0).justify_center().tooltip(label))
-      .text_color(dim ? t.dim : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
-      .on_click(action).child(svg(`mods/workspace-chrome/${icon}.svg`).size(14))
-      .when(!collapsed, el => el.child(label));
-    const ready = div().size(6).rounded_full().bg(t.accent);
-    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).text_size(13)
-      .when(collapsed, el => el.px(0).items_center())
-      .child(row("mods", "layers", "Mods", false, () => run("mod.open", { name: ME })))
-      .child(row("settings", "settings", "Settings", false, () => run("app.settings"))
-        .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
-      .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
-  }
+function footer() {
+  const t = theme();
+  const collapsed = narrow();
+  const row = (id, icon, label, dim, action) => h_flex().id(id).h(28).px(8).gap(9).items_center().rounded(8)
+    .when(collapsed, el => el.relative().w(32).px(0).justify_center().tooltip(label))
+    .text_color(dim ? t.dim : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
+    .on_click(action).child(svg(`mods/workspace-chrome/${icon}.svg`).size(14))
+    .when(!collapsed, el => el.child(label));
+  const ready = div().size(6).rounded_full().bg(t.accent);
+  return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).text_size(13)
+    .when(collapsed, el => el.px(0).items_center())
+    .child(row("mods", "layers", "Mods", false, () => run("mod.open", { name: ME })))
+    .child(row("settings", "settings", "Settings", false, () => run("app.settings"))
+      .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
+    .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
 }
 
 export default class Mods extends View {
@@ -78,11 +94,18 @@ export default class Mods extends View {
     if (props()?.footer) return;
     this.list = null;
     this.error = null;
-    this.repo = null;
+    this.github = null;
     this.errs = {};
     this.busy = {};
+    this.deleting = null; // the mod whose 刪除 was clicked once
     this.handle = cx.focus_handle();
     this.handle.focus();
+    // `herdr-app check` runs init for real; a PowerShell started here outlives the check.
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      this.github = await githubUrl(await repoPath());
+      cx.notify();
+    });
     this.load(cx);
   }
 
@@ -90,8 +113,7 @@ export default class Mods extends View {
     this.loading = true;
     cx.spawn(async (cx) => {
       try {
-        this.repo = await repoPath();
-        this.list = await script(["-Action", "list", "-AppHome", win(appHome()), "-Repo", this.repo ? win(this.repo) : "", "-Layout", String(shared("layout") ?? "")]);
+        this.list = await script(["-Action", "list"]);
         this.errs = await errors(this.list.map((m) => m.name));
         this.error = null;
       } catch (e) {
@@ -102,15 +124,19 @@ export default class Mods extends View {
     });
   }
 
-  update(m, cx) {
+  act(m, action, cx) {
     this.busy[m.name] = true;
+    this.deleting = null;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        await script(["-Action", "update", "-AppHome", win(appHome()), "-Repo", win(this.repo), "-Name", m.name]);
-        notify({ title: `${m.name} 已${m.installed ? "更新" : "安裝"}`, level: "success" });
+        // Hide its blocks first, so the layout never shows a missing mod.
+        if (action !== "start") for (const b of blocks(layout(), m.name)) if (!b.hidden) run("layout.hide", { id: b.id });
+        await script(["-Action", action, "-Name", m.name]);
+        if (action === "start") for (const b of blocks(layout(), m.name)) if (b.hidden) run("layout.show", { id: b.id });
+        notify({ title: `${m.name} ${action === "stop" ? "已停止" : action === "start" ? "已啟用" : "已刪除"}`, level: "success" });
       } catch (e) {
-        notify({ title: `${m.name} 沒裝好`, body: String(e?.message ?? e), level: "error" });
+        notify({ title: `${m.name} 沒有改成`, body: String(e?.message ?? e), level: "error" });
       }
       delete this.busy[m.name];
       this.load(cx);
@@ -121,67 +147,71 @@ export default class Mods extends View {
     closeOverlay(props().overlay);
   }
 
-  button(t, id, label, onClick, accent) {
-    return div().id(id).flex_none().px(10).py(4).rounded(7).border_1().border_color(accent ? t.accent : t.border).bg(t.raised).cursor_pointer()
-      .text_size(12.5).text_color(accent ? t.accent : t.foreground).hover((s) => s.bg(t.hover))
+  button(t, id, label, onClick, color) {
+    return div().id(id).flex_none().px(10).py(4).rounded(7).border_1().border_color(color ?? t.border).bg(t.raised).cursor_pointer()
+      .text_size(12.5).text_color(color ?? t.foreground).hover((s) => s.bg(t.hover))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(onClick).child(label);
   }
 
-  badge(t, text, color) {
-    return div().flex_none().px(6).rounded(5).border_1().border_color(color).text_size(11).text_color(color).child(text);
-  }
-
-  heading(t, text) {
-    return div().pt(18).pb(6).text_size(12).font_semibold().text_color(t.dim).child(text);
+  // 使用中 | 停止: the lit half is where the mod is now; click the other half to switch.
+  toggle(t, m, cx) {
+    const half = (id, label, lit, onClick) => div().id(id).px(10).py(4).text_size(12.5).cursor_pointer()
+      .bg(lit ? t.selected : t.raised).text_color(lit ? t.foreground : t.dim)
+      .when(!lit, (el) => el.hover((s) => s.bg(t.hover)).on_click(onClick))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .child(label);
+    return h_flex().flex_none().rounded(7).border_1().border_color(t.border).overflow_hidden()
+      .child(half(`on-${m.name}`, "使用中", m.running, () => this.act(m, "start", cx)))
+      .child(div().w(1).h_full().bg(t.border))
+      .child(half(`off-${m.name}`, "停止", !m.running, () => this.act(m, "stop", cx)));
   }
 
   row(t, m, cx) {
-    const err = this.errs[m.name];
-    const folder = m.installed ? `${appHome()}/mods/${m.name}` : this.repo && `${this.repo}/mods/${m.name}`;
+    const err = m.running && this.errs[m.name];
+    const self = m.name === ME;
     const actions = [];
     if (this.busy[m.name]) actions.push(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
-    else if (m.repo === "changed") actions.push(this.button(t, `u-${m.name}`, "更新", () => this.update(m, cx), true));
-    else if (m.repo === "missing" && !m.installer) actions.push(this.button(t, `i-${m.name}`, "安裝", () => this.update(m, cx), true));
-    if (folder) actions.push(this.button(t, `f-${m.name}`, "資料夾", () => exec("explorer", [win(folder)]).catch(() => null)));
-    const about = m.repo === "missing" && m.installer
-      ? `還沒裝。用 install.ps1 裝：powershell -ExecutionPolicy Bypass -File mods\\${m.name}\\install.ps1`
-      : m.title;
+    else if (!self) {
+      actions.push(this.toggle(t, m, cx));
+      actions.push(this.deleting === m.name
+        ? this.button(t, `d-${m.name}`, "確定刪除？", () => this.act(m, "delete", cx), t.blocked)
+        : this.button(t, `d-${m.name}`, "刪除", () => { this.deleting = m.name; cx.notify(); }));
+    }
+    actions.push(this.button(t, `f-${m.name}`, "開啟路徑", () => exec("explorer", [win(m.path)]).catch(() => null)));
     return h_flex().id(`m-${m.name}`).w_full().gap(14).py(10).items_center().border_b(1).border_color(t.border)
       .child(v_flex().flex_1().min_w(0).gap(3)
         .child(h_flex().gap(7).items_center()
-          .child(div().text_size(14).text_color(m.installed ? t.foreground : t.muted).child(m.name))
-          .when(m.inLayout, (el) => el.child(this.badge(t, "版面中", t.dim)))
-          .when(m.repo === "changed", (el) => el.child(this.badge(t, "有新版", t.accent)))
-          .when(m.repo === "missing", (el) => el.child(this.badge(t, "未安裝", t.dim)))
-          .when(Boolean(err), (el) => el.child(this.badge(t, "錯誤", t.blocked))))
-        .when(Boolean(about), (el) => el.child(div().text_size(12.5).text_color(t.dim).child(about)))
+          .child(div().text_size(14).text_color(m.running ? t.foreground : t.dim).child(m.name))
+          .when(Boolean(err), (el) => el.child(div().flex_none().px(6).rounded(5).border_1().border_color(t.blocked).text_size(11).text_color(t.blocked).child("錯誤"))))
+        .when(Boolean(m.title), (el) => el.child(div().text_size(12.5).text_color(t.dim).child(m.title)))
         .when(Boolean(err), (el) => el.child(div().text_size(12).text_color(t.blocked).child(err))))
       .child(h_flex().flex_none().gap(6).items_center().children(actions));
   }
 
   render(cx) {
-    if (props()?.footer) return Footer.render();
+    if (props()?.footer) return footer();
     const t = theme();
     const list = this.list ?? [];
-    const mine = list.filter((m) => !m.shipped);
-    const herdr = list.filter((m) => m.shipped);
-    const newer = mine.filter((m) => m.repo === "changed").length;
     const body = v_flex().px(26).pt(20).pb(22)
       .child(h_flex().gap(10).items_center()
         .child(div().flex_1().text_size(16).font_semibold().text_color(t.foreground).child("Mods"))
         .when(this.loading, (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)))
         .child(this.button(t, "reload", "重新整理", () => this.load(cx))))
-      .child(div().pt(4).text_size(12.5).text_color(t.dim).child(
-        this.repo ? `repo：${this.repo}${newer ? `（${newer} 個有新版）` : ""}` : "還沒設定 repo（mods/c-mods/config.json），只列出已裝的 mod。"))
+      .when(Boolean(this.github), (el) => el.child(h_flex().pt(4).child(div().id("github").text_size(12.5).text_color(t.dim).cursor_pointer()
+        .hover((s) => s.text_color(t.accent))
+        .on_click(() => exec("explorer", [this.github]).catch(() => null))
+        .child(this.github))))
       .when(Boolean(this.error), (el) => el.child(div().pt(10).text_size(12.5).text_color(t.blocked).child(this.error)))
-      .when(mine.length > 0, (el) => el.child(this.heading(t, "我的 MOD")).children(mine.map((m) => this.row(t, m, cx))))
-      .when(herdr.length > 0, (el) => el.child(this.heading(t, "HERDR 內建")).children(herdr.map((m) => this.row(t, m, cx))));
+      .child(div().pt(10).children(list.map((m) => this.row(t, m, cx))));
     return div().id("c-mods").track_focus(this.handle).relative().w_full().h(560).min_h(0)
       .on_key_down((e, cx) => {
         if (e.key !== "escape") return;
         cx.stop_propagation();
-        this.close();
+        if (this.deleting) {
+          this.deleting = null;
+          cx.notify();
+        } else this.close();
       })
       .child(div().id("cm-body").size_full().overflow_y_scroll().child(body))
       .child(Scrollbar.vertical("cm-body").mode("always").absolute().inset_0());
