@@ -180,7 +180,7 @@ export default class Tabs extends View {
     const g = this.git;
     const gitLabel = h_flex().gap(5).items_center().min_w(0)
       .child(div().max_w(120).truncate().child(g?.branch ?? "Git"))
-      .when(Boolean(g), el => el.child(div().text_color(t.dim).child(`${g.branches} 分支 · ${g.worktrees} wt`))
+      .when(Boolean(g), el => el.child(div().text_color(t.dim).child(`${g.branches} br · ${g.worktrees} wt`))
         .when(g.dirty > 0, el => el.child(div().text_color(t.blocked).child(`●${g.dirty}`))));
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
