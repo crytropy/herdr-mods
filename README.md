@@ -26,7 +26,7 @@
 | [c-issue](#c-issuegithub-issue-面板) | 右側面板，列出指定 repo 的 open issue，子票排在母票下面，標出被擋住的 issue。可以拖曳排序、做數字記號、點開看內文。 |
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
-| [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。 |
+| [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
 | [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
 安裝方式在最下面的[安裝](#安裝)。
@@ -134,6 +134,26 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 在左邊的 space 上按右鍵，跳出的選單是 `c-menu`，從 herdr 0.1.18 內建的 `menu` clone 來的。它多了一項「討論（k-chat）」：打開 k-chat 視窗，以那個 space 當主 space。沒裝 k-chat 的話，點了沒有反應。c-menu 跟著 c-tabs 的安裝程式一起裝。
 
 左邊側邊欄縮成窄條時，不顯示藍點。收起的狀態只記在這台電腦。
+
+### Git 按鈕（c-git）
+
+分頁列右邊、Files 旁邊多一個 Git 按鈕，顯示目前資料夾的 git 狀態，例如 `main 5 分支 · 2 wt ●3`：
+
+- `main`：目前的分支。
+- `5 分支`：本機有幾個分支。
+- `2 wt`：有幾個 worktree（含主資料夾）。
+- `●3`：有 3 個檔案還沒 commit（含新檔）。沒有就不顯示。
+
+「目前資料夾」是焦點所在的終端機的資料夾，切到別的終端機或 `cd` 到別的 repo，按鈕會跟著換。每 10 秒更新一次。
+
+點按鈕會在右邊打開 Git 面板（跟 Files 同一個位置），再點一次關掉。面板顯示：
+
+- 目前分支、追蹤哪個遠端分支、領先 `↑` 落後 `↓` 幾個 commit、改了幾個檔、新檔幾個、stash 幾個。
+- 所有本機分支，最近有 commit 的在上面。目前的分支有底色。遠端分支被刪掉的標「遠端已刪」。
+- 所有 worktree：資料夾名稱、路徑、在哪個分支。目前所在的有底色。
+- 遠端分支有幾個。
+
+面板只看不改，不會切分支、不會刪東西。跟 c-tabs 一起裝；版面裡沒有 `c-git` 區塊時，不顯示 Git 按鈕。
 
 ## k-chat：多 agent 討論（fork）
 
@@ -334,14 +354,19 @@ powershell -ExecutionPolicy Bypass -File mods\c-clip\install.ps1
 powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
 ```
 
-安裝程式會複製 c-tabs、c-spaces、c-menu 三個 mod，再把目前版面裡的 `"mod": "tabs"` 改成 `"c-tabs"`、`"mod": "spaces"` 改成 `"c-spaces"`。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
+安裝程式會複製 c-tabs、c-spaces、c-menu、c-git 四個 mod，再把目前版面裡的 `"mod": "tabs"` 改成 `"c-tabs"`、`"mod": "spaces"` 改成 `"c-spaces"`，並在側邊面板（`changes` 後面）加一個 `c-git` 區塊。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
 
 **手動安裝：**
 
-1. 把 `mods/c-tabs/`、`mods/c-spaces/`、`mods/c-menu/` 裡的檔案（`install.ps1` 除外）複製到 `~/.config/herdr-app/mods/` 底下同名的資料夾。
+1. 把 `mods/c-tabs/`、`mods/c-spaces/`、`mods/c-menu/`、`mods/c-git/` 裡的檔案（`install.ps1` 除外）複製到 `~/.config/herdr-app/mods/` 底下同名的資料夾。
 2. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `"mod": "tabs"` 改成 `"mod": "c-tabs"`，`"mod": "spaces"` 改成 `"mod": "c-spaces"`。不要改 herdr 內建的版面，重開就會還原。
+3. 要 Git 按鈕的話，在同一個檔案的 `panel-body` 的 `children` 加一個區塊：
 
-要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。
+   ```json
+   { "id": "c-git", "type": "block", "content": { "mod": "c-git" } }
+   ```
+
+要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。不要 Git 按鈕的話，刪掉 `c-git` 那個區塊。
 
 ### k-chat
 

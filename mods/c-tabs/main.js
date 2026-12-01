@@ -1,6 +1,33 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, focused, exec } from "herdr";
+
+// Same as the changes mod: the focused pane's folder, on its machine.
+function location() {
+  const space = spaces().find((s) => s.active), f = focused();
+  const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
+  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+}
+
+// What the Git button shows: branch, how many branches and worktrees, uncommitted files.
+async function gitSummary({ cwd, on }) {
+  if (!cwd) return null;
+  const git = (args) => exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", ...args], { cwd, on, timeout: 15000 });
+  const [head, refs, trees, status] = await Promise.all([
+    git(["rev-parse", "--abbrev-ref", "HEAD"]),
+    git(["for-each-ref", "--format=x", "refs/heads"]),
+    git(["worktree", "list", "--porcelain"]),
+    git(["status", "--porcelain=v1", "-z", "--untracked-files=normal"]),
+  ]);
+  if (head.code !== 0) return null;
+  return {
+    branch: head.stdout.trim(),
+    branches: refs.stdout.split("\n").filter(Boolean).length,
+    worktrees: trees.stdout.split("\n").filter(l => l.startsWith("worktree ")).length,
+    dirty: status.stdout.split("\0").filter(Boolean).length,
+  };
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -28,12 +55,29 @@ function label(tab, lead) {
 }
 
 export default class Tabs extends View {
-  init() {
+  init(_props, cx) {
+    this.git = null; this.gitAt = 0; this.gitBusy = false;
+    cx.timer.every(1000, cx => this.pollGit(cx));
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
+  }
+
+  // Every 10 s, or at once when the focused folder changes. Only with a c-git block in the layout.
+  pollGit(cx) {
+    if (this.gitBusy || !find(layout(), "c-git")) return;
+    const where = location(), key = JSON.stringify(where);
+    // In the background only a new folder is read; the 10 s refresh waits for the window.
+    if (key === this.gitKey && (window()?.active === false || Date.now() - this.gitAt < 10000)) return;
+    if (key !== this.gitKey) this.git = null;
+    this.gitKey = key; this.gitBusy = true;
+    cx.spawn(async cx => {
+      try { const git = await gitSummary(where); if (this.gitKey === key) this.git = git; }
+      catch { if (this.gitKey === key) this.git = null; }
+      finally { this.gitBusy = false; this.gitAt = Date.now(); cx.notify(); }
+    });
   }
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
@@ -130,8 +174,14 @@ export default class Tabs extends View {
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
-    const enabled = shared("workspace.panels") ?? ["files", "changes"];
+    const hasGit = Boolean(find(root, "c-git"));
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(hasGit ? ["c-git"] : [])];
     this.syncPanel(space, panel, body, enabled);
+    const g = this.git;
+    const gitLabel = h_flex().gap(5).items_center().min_w(0)
+      .child(div().max_w(120).truncate().child(g?.branch ?? "Git"))
+      .when(Boolean(g), el => el.child(div().text_color(t.dim).child(`${g.branches} 分支 · ${g.worktrees} wt`))
+        .when(g.dirty > 0, el => el.child(div().text_color(t.blocked).child(`●${g.dirty}`))));
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
@@ -149,6 +199,7 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      .when(hasGit, el => el.child(panelButton("c-git", gitLabel, "mods/c-git/branch.svg")))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/c-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))

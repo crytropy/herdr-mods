@@ -43,7 +43,7 @@ function Use-OwnLayout {
 }
 
 # Copy the mods before the layout points at them, or the layout shows a missing mod.
-foreach ($name in 'c-tabs', 'c-spaces', 'c-menu') {
+foreach ($name in 'c-tabs', 'c-spaces', 'c-menu', 'c-git') {
     $target = Join-Path $appHome "mods\$name"
     New-Item -ItemType Directory -Force $target | Out-Null
     foreach ($file in Get-ChildItem (Join-Path $mods $name) -File | Where-Object { $_.Name -ne 'install.ps1' }) {
@@ -63,6 +63,21 @@ if ($new -ne $text) {
     Write-Host "版面 $layout 已經在用 c-tabs 和 c-spaces。"
 } else {
     Write-Host "版面 $layout 裡找不到 tabs 或 spaces，我沒有改。請自己把 content.mod 改成 c-tabs、c-spaces。" -ForegroundColor Yellow
+}
+
+# The Git button opens a c-git block in the side panel, next to files and changes.
+$text = [IO.File]::ReadAllText($layoutPath, $utf8)
+if ($text -match '"mod"\s*:\s*"c-git"') {
+    Write-Host "版面 $layout 已經有 Git 面板。"
+} else {
+    $block = ', { "id": "c-git", "type": "block", "content": { "mod": "c-git" } }'
+    $new = [regex]::Replace($text, '("id"\s*:\s*"changes"[^{}]*\{[^{}]*\}\s*\})', { param($m) $m.Value + $block }, 1)
+    if ($new -ne $text) {
+        [IO.File]::WriteAllText($layoutPath, $new, $utf8)
+        Write-Host "版面 $layout 已加上 Git 面板。"
+    } else {
+        Write-Host "版面 $layout 裡找不到 changes 面板，Git 按鈕不會出現。請自己在 panel-body 的 children 加一個 content.mod 是 c-git、id 是 c-git 的 block。" -ForegroundColor Yellow
+    }
 }
 
 Write-Host ''
