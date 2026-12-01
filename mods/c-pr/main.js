@@ -54,7 +54,7 @@ const DETAIL = `query($owner: String!, $name: String!, $number: Int!) {
 }
 ${FRAGMENT}`;
 
-// 狀態是 [文字, 顏色, 圖示]；圖示 ok 打勾、bad 打叉、run 轉圈。
+// 狀態是 [文字, 顏色, 圖示]；圖示 ok 打勾、bad 打叉、run 轉圈、lock 鎖頭。
 function ci(pr, t) {
   const s = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state;
   if (s === "SUCCESS") return ["CI", t.ansi2, "ok"];
@@ -74,12 +74,12 @@ function review(pr, t) {
 
 function queue(entry, t) {
   // GitHub 給的位置本來就從 1 開始。
-  const n = `佇列第 ${entry.position} 位`;
+  const n = `佇列#${entry.position}`;
   switch (entry.state) {
-    case "AWAITING_CHECKS": return [`${n}・跑 CI`, t.ansi3, "run"];
-    case "MERGEABLE": return [`${n}・可合併`, t.ansi2, "ok"];
-    case "UNMERGEABLE": return [`${n}・失敗`, t.ansi1, "bad"];
-    case "LOCKED": return [`${n}・鎖住`, t.ansi1, "bad"];
+    case "AWAITING_CHECKS": return [n, t.ansi3, "run"];
+    case "MERGEABLE": return [n, t.ansi2, "ok"];
+    case "UNMERGEABLE": return [n, t.ansi1, "bad"];
+    case "LOCKED": return [n, t.ansi1, "lock"];
     default: return [n, t.ansi4];
   }
 }
@@ -87,7 +87,7 @@ function queue(entry, t) {
 function merge(pr, t) {
   if (pr.mergeQueueEntry) return queue(pr.mergeQueueEntry, t);
   if (pr.isDraft) return ["草稿", t.dim];
-  if (pr.autoMergeRequest && pr.mergeable !== "CONFLICTING") return ["auto-merge 等進佇列", t.ansi4];
+  if (pr.autoMergeRequest && pr.mergeable !== "CONFLICTING") return ["等佇列", t.ansi4];
   if (pr.mergeable === "CONFLICTING") return ["有衝突", t.ansi1, "bad"];
   if (pr.mergeable === "UNKNOWN") return ["計算中", t.dim];
   switch (pr.mergeStateStatus) {
@@ -266,6 +266,7 @@ export default class GhPrs extends View {
     const mark = icon === "ok" ? svg(`${ICONS}/check.svg`).size(12)
       : icon === "bad" ? svg(`${ICONS}/x.svg`).size(12)
       : icon === "run" ? svg(`${ICONS}/spinner.svg`).size(11).spin(900)
+      : icon === "lock" ? svg("mods/c-pr/lock.svg").size(11)
       : null;
     return h_flex().gap(3).items_center().text_color(color).text_size(11)
       .when(Boolean(mark), (el) => el.child(mark.flex_none().text_color(color)))
