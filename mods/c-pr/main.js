@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import {
   exec, theme, window, checking, appHome, readTextFile,
@@ -11,6 +11,8 @@ const CONFIG = "mods/c-pr/config.json";
 const KEY_MERGED = "c-pr.merged";
 // GitHub 的搜尋要過一下才會反映剛合併的 PR。
 const AFTER_MERGE_MS = 3000;
+// 打勾、打叉、轉圈借 workspace-chrome 的圖示，agents 面板的轉圈也是這個。
+const ICONS = "mods/workspace-chrome";
 
 async function config() {
   const text = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
@@ -52,11 +54,12 @@ const DETAIL = `query($owner: String!, $name: String!, $number: Int!) {
 }
 ${FRAGMENT}`;
 
+// 狀態是 [文字, 顏色, 圖示]；圖示 ok 打勾、bad 打叉、run 轉圈。
 function ci(pr, t) {
   const s = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state;
-  if (s === "SUCCESS") return ["CI 通過", t.ansi2];
-  if (s === "FAILURE" || s === "ERROR") return ["CI 失敗", t.ansi1];
-  if (s === "PENDING" || s === "EXPECTED") return ["CI 執行中", t.ansi3];
+  if (s === "SUCCESS") return ["CI", t.ansi2, "ok"];
+  if (s === "FAILURE" || s === "ERROR") return ["CI", t.ansi1, "bad"];
+  if (s === "PENDING" || s === "EXPECTED") return ["CI", t.ansi3, "run"];
   return ["無 CI", t.dim];
 }
 
@@ -73,10 +76,10 @@ function queue(entry, t) {
   // GitHub 給的位置本來就從 1 開始。
   const n = `佇列第 ${entry.position} 位`;
   switch (entry.state) {
-    case "AWAITING_CHECKS": return [`${n}・跑 CI`, t.ansi3];
-    case "MERGEABLE": return [`${n}・可合併`, t.ansi2];
-    case "UNMERGEABLE": return [`${n}・失敗`, t.ansi1];
-    case "LOCKED": return [`${n}・鎖住`, t.ansi1];
+    case "AWAITING_CHECKS": return [`${n}・跑 CI`, t.ansi3, "run"];
+    case "MERGEABLE": return [`${n}・可合併`, t.ansi2, "ok"];
+    case "UNMERGEABLE": return [`${n}・失敗`, t.ansi1, "bad"];
+    case "LOCKED": return [`${n}・鎖住`, t.ansi1, "bad"];
     default: return [n, t.ansi4];
   }
 }
@@ -85,15 +88,15 @@ function merge(pr, t) {
   if (pr.mergeQueueEntry) return queue(pr.mergeQueueEntry, t);
   if (pr.isDraft) return ["草稿", t.dim];
   if (pr.autoMergeRequest && pr.mergeable !== "CONFLICTING") return ["auto-merge 等進佇列", t.ansi4];
-  if (pr.mergeable === "CONFLICTING") return ["有衝突", t.ansi1];
+  if (pr.mergeable === "CONFLICTING") return ["有衝突", t.ansi1, "bad"];
   if (pr.mergeable === "UNKNOWN") return ["計算中", t.dim];
   switch (pr.mergeStateStatus) {
     case "CLEAN":
-    case "HAS_HOOKS": return ["可合併", t.ansi2];
+    case "HAS_HOOKS": return ["可合併", t.ansi2, "ok"];
     case "UNSTABLE": return ["可合併（檢查未過）", t.ansi3];
     case "BEHIND": return ["落後 base", t.ansi3];
-    case "BLOCKED": return ["不能合併", t.ansi1];
-    case "DIRTY": return ["有衝突", t.ansi1];
+    case "BLOCKED": return ["不能合併", t.ansi1, "bad"];
+    case "DIRTY": return ["有衝突", t.ansi1, "bad"];
     default: return ["計算中", t.dim];
   }
 }
@@ -259,8 +262,14 @@ export default class GhPrs extends View {
     cx.timer.after(AFTER_MERGE_MS, (cx) => this.refresh(cx));
   }
 
-  tag([text, color], t) {
-    return div().px(5).rounded(3).border(1).border_color(color).text_color(color).text_size(10.5).child(text);
+  tag([text, color, icon], t) {
+    const mark = icon === "ok" ? svg(`${ICONS}/check.svg`).size(12)
+      : icon === "bad" ? svg(`${ICONS}/x.svg`).size(12)
+      : icon === "run" ? svg(`${ICONS}/spinner.svg`).size(11).spin(900)
+      : null;
+    return h_flex().gap(3).items_center().text_color(color).text_size(11)
+      .when(Boolean(mark), (el) => el.child(mark.flex_none().text_color(color)))
+      .child(text);
   }
 
   button(id, label, enabled, onClick, t, color) {
@@ -275,11 +284,10 @@ export default class GhPrs extends View {
       .hover((s) => s.bg(t.hover))
       .on_click(() => this.show(pr))
       .child(div().text_color(t.foreground).text_size(12.5).truncate().child(pr.title))
-      .child(h_flex().gap(5).items_center().flex_wrap()
-        .child(div().text_color(t.muted).text_size(11).child(`${pr.repository.name}#${pr.number}`))
-        .child(this.tag(ci(pr, t), t))
-        .child(this.tag(review(pr, t), t))
-        .child(this.tag(merge(pr, t), t)));
+      .child(h_flex().gap(8).items_center().overflow_hidden()
+        .child(div().min_w(0).truncate().text_color(t.muted).text_size(11).child(`${pr.repository.name}#${pr.number}`))
+        .child(div().flex_none().child(this.tag(ci(pr, t), t)))
+        .child(div().flex_none().child(this.tag(merge(pr, t), t))));
   }
 
   section(title, all, key, t) {
