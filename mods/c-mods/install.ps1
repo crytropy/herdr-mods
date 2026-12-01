@@ -53,7 +53,7 @@ New-Item -ItemType Directory -Force $target | Out-Null
 foreach ($file in Get-ChildItem $PSScriptRoot -File | Where-Object { $_.Name -ne 'install.ps1' }) {
     Copy-Item -Force $file.FullName (Join-Path $target $file.Name)
 }
-# Where 更新 copies from: this repo.
+# This repo: the window shows its GitHub page.
 $config = @{ repo = $repo } | ConvertTo-Json
 [IO.File]::WriteAllText((Join-Path $target 'config.json'), $config, $utf8)
 Write-Host "已安裝 c-mods 到：$target"
