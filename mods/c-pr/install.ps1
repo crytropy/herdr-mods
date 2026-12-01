@@ -55,9 +55,14 @@ while ($null -eq $scope) {
 function Use-OwnLayout {
     $own = 'c-main'
     $layout = 'main'
+    # The running window knows best; shared.json is saved later and can still name the last one.
     try {
         $shared = Get-Content -Raw -Encoding UTF8 (Join-Path $appHome 'shared.json') | ConvertFrom-Json
         if ($shared.layout) { $layout = [string]$shared.layout }
+    } catch {}
+    try {
+        $status = herdr-app status | Out-String | ConvertFrom-Json
+        if ($status.layout) { $layout = [string]$status.layout }
     } catch {}
     $shipped = $false
     try {
