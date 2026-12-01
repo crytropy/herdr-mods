@@ -1,6 +1,6 @@
 ---
 description: 中途邀一個 agent 進討論(別的資料夾或別台機器)
-argument-hint: [主題] <repo 名或資料夾> [--machine <名字>] [--agent claude|codex|gemini] [--model <名字>] [--fork <session 編號>]
+argument-hint: "[主題] <repo 名或資料夾> [--machine <名字>] [--agent claude|codex|gemini] [--model <名字>] [--fork <session 編號>]"
 allowed-tools: Bash(node:*), Bash(hc:*)
 ---
 
