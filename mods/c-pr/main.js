@@ -26,7 +26,7 @@ async function config() {
 }
 
 const FRAGMENT = `fragment P on PullRequest {
-  number title url isDraft reviewDecision mergeable mergeStateStatus
+  number title url isDraft mergeable mergeStateStatus
   mergeQueueEntry { position state }
   autoMergeRequest { enabledAt }
   repository { name }
@@ -61,15 +61,6 @@ function ci(pr, t) {
   if (s === "FAILURE" || s === "ERROR") return ["CI", t.ansi1, "bad"];
   if (s === "PENDING" || s === "EXPECTED") return ["CI", t.ansi3, "run"];
   return ["無 CI", t.dim];
-}
-
-function review(pr, t) {
-  switch (pr.reviewDecision) {
-    case "APPROVED": return ["已核准", t.ansi2];
-    case "CHANGES_REQUESTED": return ["要求修改", t.ansi1];
-    case "REVIEW_REQUIRED": return ["待 review", t.ansi3];
-    default: return ["免 review", t.dim];
-  }
 }
 
 function queue(entry, t) {
@@ -323,7 +314,6 @@ export default class GhPrs extends View {
       .child(div().text_size(11.5).text_color(t.muted).child(meta))
       .when(Boolean(d), (el) => el.child(h_flex().gap(5).items_center().flex_wrap()
         .child(this.tag(ci(d, t), t))
-        .child(this.tag(review(d, t), t))
         .child(this.tag(merge(d, t), t))))
       .when(Boolean(this.error), (el) => el.child(div().text_size(12).text_color(t.ansi1).child(this.error)))
       .child(div().id("card-body").flex_1().min_h(0).overflow_y_scrollbar().border_t(1).border_color(t.border).pt(8)
