@@ -152,6 +152,10 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
   - 主持程式把「💬 主題」分頁放進 space 時：先找 herdr 記的資料夾相同的 space，找不到再找第一個終端機在那裡的 space（用 `hc ls --json` 查）。都找不到才新開一個 space。
 - 主持程式寫狀態檔失敗時會重試。在 Windows 上，視窗每秒讀一次狀態檔；讀的那一刻，主持程式不能用改名的方式蓋掉它，會回 `EPERM`。原作遇到這個錯誤，主持程式就直接結束，討論停住。現在遇到 `EPERM`、`EBUSY`、`EACCES` 時，每 50 毫秒重試一次，最多重試 1 秒。
 - 討論清單每一列加了「刪除」，主持程式也多了 `runner.mjs delete <state.json>`。詳見下面「不留紀錄」。
+- 新增討論的表單，模型改成從選項挑，不用自己打字。預設：主席用 Claude Fable 5.2，成員用 Claude Opus 5.5；成員換成 Gemini（`agy`）時預設 Neon。選項寫在 `mods/k-chat/main.js` 的 `MODELS`：
+  - Claude：Fable 5.2、Opus 5.5、Sonnet 5.5、Haiku 5.5。
+  - Gemini：Neon、Carbon、Hydrogen，都用 High 強度（`gemini-4-<名稱>-high`）。
+  - Codex、Hermes 沒有選項，用各自 CLI 的預設。
 
 其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
 
