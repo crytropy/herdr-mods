@@ -11,6 +11,11 @@ Write-Host 'c-tabs + c-spaces：分頁的 X 改成收起' -ForegroundColor Cyan
 Write-Host ''
 
 function Get-Layout {
+    # The running window knows best; shared.json is saved later and can still name the last one.
+    try {
+        $status = herdr-app status | Out-String | ConvertFrom-Json
+        if ($status.layout) { return [string]$status.layout }
+    } catch {}
     try {
         $shared = Get-Content -Raw -Encoding UTF8 (Join-Path $appHome 'shared.json') | ConvertFrom-Json
         if ($shared.layout) { return [string]$shared.layout }
