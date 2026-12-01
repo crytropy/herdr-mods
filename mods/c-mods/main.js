@@ -179,7 +179,9 @@ export default class Mods extends View {
         : this.button(t, `d-${m.name}`, "刪除", () => { this.deleting = m.name; cx.notify(); }));
     }
     actions.push(this.button(t, `f-${m.name}`, "開啟路徑", () => exec("explorer", [win(m.path)]).catch(() => null)));
-    return h_flex().id(`m-${m.name}`).w_full().gap(14).py(10).items_center().border_b(1).border_color(t.border)
+    // Stopping or deleting c-mods would take away the Mods row that opens this window.
+    if (self) actions.push(div().flex_none().px(10).text_size(12.5).text_color(t.dim).child("無法刪除"));
+    return h_flex().id(`m-${m.name}`).w_full().gap(14).py(10).items_center().when(!self, (el) => el.border_b(1).border_color(t.border))
       .child(v_flex().flex_1().min_w(0).gap(3)
         .child(h_flex().gap(7).items_center()
           .child(div().text_size(14).text_color(m.running ? t.foreground : t.dim).child(m.name))
@@ -193,6 +195,8 @@ export default class Mods extends View {
     if (props()?.footer) return footer();
     const t = theme();
     const list = this.list ?? [];
+    const me = list.find((m) => m.name === ME);
+    const others = list.filter((m) => m.name !== ME);
     const body = v_flex().px(26).pt(20).pb(22)
       .child(h_flex().gap(10).items_center()
         .child(div().flex_1().text_size(16).font_semibold().text_color(t.foreground).child("Mods"))
@@ -203,7 +207,9 @@ export default class Mods extends View {
         .on_click(() => exec("explorer", [this.github]).catch(() => null))
         .child(this.github))))
       .when(Boolean(this.error), (el) => el.child(div().pt(10).text_size(12.5).text_color(t.blocked).child(this.error)))
-      .child(div().pt(10).children(list.map((m) => this.row(t, m, cx))));
+      .child(div().pt(10)
+        .when(Boolean(me), (el) => el.child(this.row(t, me, cx)).child(div().h(2).mb(6).rounded(1).bg(t.dim)))
+        .children(others.map((m) => this.row(t, m, cx))));
     return div().id("c-mods").track_focus(this.handle).relative().w_full().h(560).min_h(0)
       .on_key_down((e, cx) => {
         if (e.key !== "escape") return;
