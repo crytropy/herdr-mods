@@ -145,6 +145,9 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - 啟動 agent 前，再檢查一次狀態檔裡的 `model`、`session`、`fork`。不是英數和少數符號的話，就拒絕執行。Windows 上 agent 透過 `cmd.exe` 啟動，這樣可以防止被改過的狀態檔夾帶指令。
 - plugin 指令檔的 `argument-hint` 加上引號。原作沒加引號，YAML 讀不懂，指令的說明和權限設定會被整段忽略。
 - repo 根目錄加了 `.claude-plugin/marketplace.json`，讓 Claude Code 能從這個 repo 安裝 plugin。
+- space 的 repo 改用終端機現在所在的資料夾，不用 herdr 記的 space 資料夾。herdr 記的是開 space 那一刻的資料夾，之後在終端機 `cd` 到別的 repo，它也不會變。原作用它決定主 repo 和成員資料夾，`cd` 過的 space 會選錯 repo。現在的規則：
+  - 視窗：用 space 第一個分頁裡第一個終端機的所在資料夾。space 裡沒有終端機時，才用 herdr 記的資料夾。
+  - 主持程式把「💬 主題」分頁放進 space 時：先找 herdr 記的資料夾相同的 space，找不到再找第一個終端機在那裡的 space（用 `hc ls --json` 查）。都找不到才新開一個 space。
 
 其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
 

@@ -11,7 +11,20 @@
 //   herdr-app do mod.open --name k-chat      (the shown Space is the main one)
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView, ScrollHandle } from "gpui-base";
-import { spaces, exec, readTextFile, appHome, theme, props, closeOverlay, run, notify, checking } from "herdr";
+import { spaces as herdrSpaces, panes, exec, readTextFile, appHome, theme, props, closeOverlay, run, notify, checking } from "herdr";
+
+// herdr-mods fork: a space's `folder` is where it was opened and never changes; after a `cd` its
+// terminals are somewhere else. Use the live folder of the first terminal in its first tab instead,
+// and the space's folder only when it has no terminal.
+function liveFolder(sp) {
+  const all = panes();
+  for (const tab of [...(sp.tabs ?? [])].sort((a, b) => a.index - b.index)) {
+    const p = all.find((x) => x.tab === tab.id && x.terminal && x.cwd);
+    if (p) return p.cwd;
+  }
+  return sp.folder;
+}
+const spaces = () => herdrSpaces().map((sp) => ({ ...sp, folder: liveFolder(sp) }));
 
 const RUNNER = () => `${appHome().replace(/[\\/]+$/, "")}/tools/k-chat/runner.mjs`;
 // Where a model comes from (the same list as tools/k-chat/lib.mjs): the CLI started for it.
