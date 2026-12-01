@@ -156,6 +156,7 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
   - Claude：Fable 5.2、Opus 5.5、Sonnet 5.5、Haiku 5.5。
   - Gemini：Neon、Carbon、Hydrogen，都用 High 強度（`gemini-4-<名稱>-high`）。
   - Codex、Hermes 沒有選項，用各自 CLI 的預設。
+- 同一個 space 可以邀好幾位成員。勾選 space 後，按它右邊的「+」多加一位，預設是 Gemini Neon；按「−」拿掉。同一個 space 有兩位以上成員時，名字會加上來源，例如 `herdr-mods-claude`、`herdr-mods-gemini`。原作一個 space 只能邀一位。
 
 其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
 

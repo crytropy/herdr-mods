@@ -72,8 +72,7 @@ export default class Chat extends View {
     this.opening = InputState.new({ placeholder: "開場:要大家討論什麼?" });
     this.rounds = InputState.new({ placeholder: "12", value: "12" });
     this.have = null;         // which sources this machine's PATH has ({ claude, codex, gemini, hermes }), null: not asked yet
-    this.src = new Map();     // new form: space id → its member's source
-    this.models = new Map();  // new form: space id → its member's model (an id from MODELS, or null)
+    this.slots = new Map();   // new form: space id → its members, [{ src, model }] (model: an id from MODELS, or null)
     this.chairSrc = "claude"; this.chairModel = CHAIR_MODEL.claude;
     this.say = InputState.new({ placeholder: "說點什麼… @成員 指定下一個發言 · /stop 中止這一輪 · /end 收尾" });
     this.ask = InputState.new({ placeholder: "說點什麼…(Enter 送出)· /stop 中止這一輪" }); // a plain conversation's box
@@ -198,8 +197,11 @@ export default class Chat extends View {
     if (!m) { this.error = "沒有 Space:先開一個 Space 當主 Space。"; cx.notify(); return; }
     if (m.machine) { this.error = `主 Space 要在這台機器上(${m.name} 在 ${m.machine});成員可以在別台。`; cx.notify(); return; }
     if (!topic || !opening) { this.error = "主題和開場都要填。"; cx.notify(); return; }
-    const list = spaces().filter((s) => this.picked.has(s.id))
-      .map((s) => ({ name: s.name, space: s.name, machine: s.machine, cwd: s.folder, agent: this.src.get(s.id) ?? "claude", model: this.models.has(s.id) ? this.models.get(s.id) : MEMBER_MODEL[this.src.get(s.id) ?? "claude"] ?? null }));
+    // Several members from one space are named after their source too (the runner numbers any clash).
+    const list = spaces().filter((s) => this.picked.has(s.id)).flatMap((s) => {
+      const slots = this.slots.get(s.id) ?? [{ src: "claude", model: MEMBER_MODEL.claude }];
+      return slots.map((slot) => ({ name: slots.length > 1 ? `${s.name}-${slot.src}` : s.name, space: s.name, machine: s.machine, cwd: s.folder, agent: slot.src, model: slot.model }));
+    });
     if (!list.length) { this.error = "至少邀一個 agent。"; cx.notify(); return; }
     this.act("建立討論…", cx, async (cx) => {
       const path = await this.cmd(["new", "--repo", m.folder, "--topic", topic, "--title", topic, "--space", m.name, "--members", JSON.stringify(list), "--say", opening,
@@ -281,7 +283,7 @@ export default class Chat extends View {
 
     if (this.view === "list") {
       return shell(
-        top(`Discussions · ${m?.name ?? "(no space)"}`, button("k-chat-new", "New discussion", (_e, cx) => { this.view = "new"; this.picked = new Set(); this.error = null; cx.notify(); }, { primary: true })),
+        top(`Discussions · ${m?.name ?? "(no space)"}`, button("k-chat-new", "New discussion", (_e, cx) => { this.view = "new"; this.picked = new Set(); this.slots = new Map(); this.error = null; cx.notify(); }, { primary: true })),
         v_flex().id("k-chat-topics").flex_1().min_h(0).overflow_y_scrollbar().p(8).gap(2)
           .when(!this.topics.length, (el) => el.child(div().p(10).text_size(12).text_color(t.dim)
             .child(m ? `${m.name} 的 doc/chat/ 還沒有討論。按 New discussion 開一場:邀幾個 Space 的 agent 進來、主席輪流點名。只跟這個 Space 的 agent 一對一對話:側欄 Space 列的「+」→ Chat。` : "先開一個 Space。")))
@@ -319,18 +321,28 @@ export default class Chat extends View {
             .child(div().text_size(12).text_color(t.muted).child("主席"))
             .child(chips("k-chat-chair", this.chairSrc, null, (src, cx) => { this.chairSrc = src; this.chairModel = CHAIR_MODEL[src] ?? null; cx.notify(); })))
           .child(modelChips("k-chat-chair-model", this.chairSrc, this.chairModel, (id, cx) => { this.chairModel = id; cx.notify(); }))
-          .child(div().pt(6).text_size(11).font_semibold().text_color(t.muted).child(`邀請(${this.picked.size})· 每位可以選模型來源`))
+          .child(div().pt(6).text_size(11).font_semibold().text_color(t.muted)
+            .child(`邀請(${[...this.picked].reduce((n, id) => n + (this.slots.get(id)?.length ?? 1), 0)} 位)· 每位可以選模型來源 · 「+」在同一個 Space 多邀一位`))
           .children(all.map((sp, i) => {
-            const on = this.picked.has(sp.id), src = this.src.get(sp.id) ?? "claude";
+            const on = this.picked.has(sp.id), slots = this.slots.get(sp.id) ?? [];
+            // herdr-mods fork: a ticked space has one or more members (slots), each with its own source and model.
+            const small = (id, label, tip, fn) => div().id(id).size(22).flex_none().flex().items_center().justify_center().rounded(6).border_1().border_color(t.input)
+              .text_color(t.muted).cursor_pointer().hover((st) => st.bg(t.hover).text_color(t.foreground))
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { fn(); cx.notify(); }).tooltip(tip).child(label);
             return v_flex().gap(4)
               .child(h_flex().gap(8).items_center()
                 .child(tick(`k-chat-pick-${i}`, on, sp.name, `${sp.machine ? `${sp.machine} · ` : ""}${sp.folder}`, (_e, cx) => {
                   if (on) this.picked.delete(sp.id);
-                  else { this.picked.add(sp.id); if (!this.models.has(sp.id)) this.models.set(sp.id, MEMBER_MODEL[src] ?? null); }
+                  else { this.picked.add(sp.id); if (!slots.length) this.slots.set(sp.id, [{ src: "claude", model: MEMBER_MODEL.claude }]); }
                   cx.notify();
                 }).flex_1().min_w(0))
-                .when(on, (el) => el.child(chips(`k-chat-src-${i}`, src, sp.machine, (next, cx) => { this.src.set(sp.id, next); this.models.set(sp.id, MEMBER_MODEL[next] ?? null); cx.notify(); }))))
-              .when(on, (el) => el.child(modelChips(`k-chat-model-${i}`, src, this.models.get(sp.id) ?? null, (id, cx) => { this.models.set(sp.id, id); cx.notify(); }).pl(23)));
+                .when(on, (el) => el.child(small(`k-chat-add-${i}`, "+", "在這個 Space 多邀一位成員", () => this.slots.set(sp.id, [...slots, { src: "gemini", model: MEMBER_MODEL.gemini }])))))
+              .when(on, (el) => el.children(slots.map((slot, j) => v_flex().gap(4).pl(23)
+                .child(h_flex().gap(8).items_center()
+                  .when(slots.length > 1, (row) => row.child(div().flex_none().w(46).text_size(11).text_color(t.dim).child(`成員 ${j + 1}`)))
+                  .child(chips(`k-chat-src-${i}-${j}`, slot.src, sp.machine, (next, cx) => { slots[j] = { src: next, model: MEMBER_MODEL[next] ?? null }; cx.notify(); }))
+                  .when(slots.length > 1, (row) => row.child(small(`k-chat-drop-${i}-${j}`, "−", "拿掉這位成員", () => this.slots.set(sp.id, slots.filter((_x, k) => k !== j))))))
+                .child(modelChips(`k-chat-model-${i}-${j}`, slot.src, slot.model, (id, cx) => { slots[j] = { ...slot, model: id }; cx.notify(); })))));
           })),
         note());
     }
