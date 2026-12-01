@@ -150,6 +150,7 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - space 的 repo 改用終端機現在所在的資料夾，不用 herdr 記的 space 資料夾。herdr 記的是開 space 那一刻的資料夾，之後在終端機 `cd` 到別的 repo，它也不會變。原作用它決定主 repo 和成員資料夾，`cd` 過的 space 會選錯 repo。現在的規則：
   - 視窗：用 space 第一個分頁裡第一個終端機的所在資料夾。space 裡沒有終端機時，才用 herdr 記的資料夾。
   - 主持程式把「💬 主題」分頁放進 space 時：先找 herdr 記的資料夾相同的 space，找不到再找第一個終端機在那裡的 space（用 `hc ls --json` 查）。都找不到才新開一個 space。
+- 主持程式寫狀態檔失敗時會重試。在 Windows 上，視窗每秒讀一次狀態檔；讀的那一刻，主持程式不能用改名的方式蓋掉它，會回 `EPERM`。原作遇到這個錯誤，主持程式就直接結束，討論停住。現在遇到 `EPERM`、`EBUSY`、`EACCES` 時，每 50 毫秒重試一次，最多重試 1 秒。
 
 其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
 
