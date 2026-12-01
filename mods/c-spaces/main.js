@@ -504,7 +504,13 @@ export default class Spaces extends View {
         if (from !== null && over === w.id && from !== w.id) {
           const index = spaces().findIndex(s => s.id === w.id);
           if (index !== -1) run("space.move", { id: from, index: index + 1 });
-        } else if (from === w.id) run("space.select", { id: w.id });
+        } else if (from === w.id) {
+          run("space.select", { id: w.id });
+          // Tabs put away with c-tabs' X come back; the last one put away is shown.
+          const parked = (w.tabs ?? []).filter(c => c.settled).sort((a, b) => (a.settled_at ?? 0) - (b.settled_at ?? 0));
+          for (const c of parked) run("tab.unsettle", { id: c.id });
+          if (parked.length) run("tab.select", { id: parked[parked.length - 1].id });
+        }
         cx.notify();
       })
       .on_mouse_down("right", () => this.menu(w))
@@ -515,7 +521,8 @@ export default class Spaces extends View {
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .when((w.tabs ?? []).some(c => c.settled), el => el.child(div().size(7).flex_none().rounded(4).bg(t.done ?? t.accent))),
       );
   }
 

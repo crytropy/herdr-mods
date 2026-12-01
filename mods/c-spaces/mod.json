@@ -1,6 +1,6 @@
 {
   "place": "none",
-  "title": "Spaces",
+  "title": "Spaces（標出收起的分頁）",
   "cloned_from": {
     "name": "spaces",
     "version": "0.1.18"

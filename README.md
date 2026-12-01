@@ -26,6 +26,7 @@
 | [c-issue](#c-issuegithub-issue-面板) | 右側面板，列出指定 repo 的 open issue，子票排在母票下面，標出被擋住的 issue。可以拖曳排序、做數字記號、點開看內文。 |
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
+| [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。 |
 
 安裝方式在最下面的[安裝](#安裝)。
 
@@ -115,6 +116,21 @@ c-shot 只能截 herdr 自己的畫面。c-clip 讓你把 herdr 以外的截圖�
 - 終端機在另一台機器上：交給 herdr 原本的 `terminal.paste_image`，c-clip 不處理。
 
 c-clip 用剪貼簿傳那行字，所以貼完圖後剪貼簿裡是那行字，不是圖。截圖不會自動刪除，和 c-shot 的截圖放在同一個資料夾。
+
+## c-tabs、c-spaces：分頁的 X 改成收起
+
+herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一起結束。這兩個 mod 把 X 改成「收起」：
+
+- 按分頁的 X：分頁從上面的分頁列消失，終端機繼續跑。
+- 左邊側邊欄那個 space 的最右邊（分支名稱後面）出現一個藍點，跟 agent 做完事等你看的點同一個顏色。
+- 點那個 space：切到那個 space，收起的分頁全部回到分頁列，顯示最後收起的那一個。藍點消失。
+- 收起的分頁裡有 agent 需要你回應時，herdr 會自己把分頁叫回來。
+
+真的要關掉分頁：在分頁上按右鍵選「Close」，或按 `Ctrl+Shift+W`。
+
+兩個 mod 是從 herdr 0.1.18 內建的 `tabs`、`spaces` clone 來改的，其他功能都一樣。herdr 之後更新這兩個內建 mod 時，c-tabs、c-spaces 不會跟著更新。
+
+左邊側邊欄縮成窄條時，不顯示藍點。收起的狀態只記在這台電腦。
 
 ## 檔案總管右鍵開啟（Windows）
 
@@ -261,3 +277,20 @@ powershell -ExecutionPolicy Bypass -File mods\c-clip\install.ps1
 2. 在 `~/.config/herdr-app/keys.json` 的 `terminal` 把 `"ctrl-v"` 設成 `"mod.open:c-clip"`。
 
 不設快捷鍵也可以，從指令面板找「貼上外部截圖（c-clip）」。
+
+### c-tabs、c-spaces
+
+兩個要一起裝，用 c-tabs 的安裝程式：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
+```
+
+安裝程式會複製兩個 mod，再把目前版面裡的 `"mod": "tabs"` 改成 `"c-tabs"`、`"mod": "spaces"` 改成 `"c-spaces"`。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
+
+**手動安裝：**
+
+1. 把 `mods/c-tabs/` 和 `mods/c-spaces/` 裡的檔案（`install.ps1` 除外）複製到 `~/.config/herdr-app/mods/` 底下同名的資料夾。
+2. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `"mod": "tabs"` 改成 `"mod": "c-tabs"`，`"mod": "spaces"` 改成 `"mod": "c-spaces"`。不要改 herdr 內建的版面，重開就會還原。
+
+要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。
