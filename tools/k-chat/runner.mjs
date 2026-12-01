@@ -4,7 +4,7 @@
 // headless in its own folder (on its own machine), write the answer to doc/chat/<topic>.md.
 //
 //   runner.mjs new --repo DIR --topic NAME --members JSON [--title T] [--space S] [--say TEXT]
-//                  [--max-rounds N] [--chair-agent claude|codex|gemini|hermes] [--chair-model M] [--no-yolo]
+//                  [--max-rounds N] [--chair-agent claude|codex|gemini|hermes] [--chair-model M] [--yolo]
 //                  [--direct [--act]]   --direct: a plain conversation with the one member, no chair;
 //                                      --act: that agent may change files and run commands
 //                                      make the files, print the state path
@@ -306,6 +306,7 @@ function flags(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--no-yolo") o.noYolo = true;
+    else if (a === "--yolo") o.yolo = true;
     else if (a === "--direct") o.direct = true;
     else if (a === "--act") o.act = true;
     else if (a === "--no-layout") o.noLayout = true;
@@ -328,7 +329,7 @@ function main() {
       let name = base;
       for (let i = 2; fs.existsSync(L.files(repo, name).json) || fs.existsSync(L.files(repo, name).md); i += 1) name = `${base}-${i}`;
       const f = L.files(repo, name);
-      const s = L.newState({ repo, topic: name, title: o.title || o.topic, space: o.space, list: JSON.parse(o.members || "[]"), chairAgent: o["chair-agent"], chairModel: o["chair-model"], maxRounds: o["max-rounds"], allowYolo: !o.noYolo, direct: o.direct, act: o.act });
+      const s = L.newState({ repo, topic: name, title: o.title || o.topic, space: o.space, list: JSON.parse(o.members || "[]"), chairAgent: o["chair-agent"], chairModel: o["chair-model"], maxRounds: o["max-rounds"], allowYolo: Boolean(o.yolo) && !o.noYolo, direct: o.direct, act: o.act });
       if (s.direct && !o.say) s.status = "waiting";   // nothing said yet: the agent has nothing to answer
       fs.mkdirSync(f.inbox, { recursive: true });
       fs.writeFileSync(f.md, L.header(s));
