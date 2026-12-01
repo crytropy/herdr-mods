@@ -279,6 +279,20 @@ function spawnTask(args, input, who) {
   return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? String(r.error ?? "") };
 }
 
+// herdr-mods fork: a space's `folder` is where it was opened; after a `cd` its terminals are elsewhere.
+// When no space was opened on `folder`, take the one whose first terminal (first tab) is there now.
+function liveSpace(spaces, folder) {
+  const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  let terms = [];
+  try { terms = JSON.parse(spawnSync(HC, ["ls", "--json"], { env: childEnv(), encoding: "utf8", timeout: 15000 }).stdout || "{}").terminals ?? []; } catch {}
+  const cwd = new Map(terms.map((t) => [t.address, norm(t.cwd)]));
+  const first = (node) => node?.content?.terminal ?? (node?.children ?? []).map(first).find(Boolean);
+  return spaces.find((sp) => {
+    const t = (sp.tabs ?? []).map((tab) => first(tab.root)).find(Boolean);
+    return t && cwd.get(t) === norm(folder);
+  });
+}
+
 // Puts the discussion in the Herdr App's layout (the core document "herdr-app": spaces → tabs): a
 // tab with the k-chat mod on that state file, the same one the mod makes ("💬 <title>"), in the
 // space whose folder it is, or in a new space. False when it is already there.
@@ -293,7 +307,7 @@ function place(statePath, folder, title) {
   const cur = rpc("doc.get", { name: "herdr-app" });
   const value = cur.value ?? {}, spaces = [...(value.spaces ?? [])];
   if (JSON.stringify(spaces).includes(`"state":${JSON.stringify(statePath)}`)) return false;
-  let sp = spaces.find((x) => x.folder === folder);
+  let sp = spaces.find((x) => x.folder === folder) ?? liveSpace(spaces, folder);
   if (!sp) { sp = { id: id("sp"), name: path.basename(folder) || folder, folder, tabs: [] }; spaces.push(sp); }
   const tab = id("tb");
   sp.tabs = [...(sp.tabs ?? []), { id: tab, name: `💬 ${title}`.slice(0, 40), root: { id: tab, type: "row", children: [{ id: id("pd"), type: "block", content: { mod: "k-chat", props: { state: statePath, space: sp.id } } }] } }];
