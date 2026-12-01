@@ -43,7 +43,7 @@ function Use-OwnLayout {
 }
 
 # Copy the mods before the layout points at them, or the layout shows a missing mod.
-foreach ($name in 'c-tabs', 'c-spaces') {
+foreach ($name in 'c-tabs', 'c-spaces', 'c-menu') {
     $target = Join-Path $appHome "mods\$name"
     New-Item -ItemType Directory -Force $target | Out-Null
     foreach ($file in Get-ChildItem (Join-Path $mods $name) -File | Where-Object { $_.Name -ne 'install.ps1' }) {

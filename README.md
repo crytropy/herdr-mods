@@ -131,6 +131,8 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 
 兩個 mod 是從 herdr 0.1.18 內建的 `tabs`、`spaces` clone 來改的，其他功能都一樣。herdr 之後更新這兩個內建 mod 時，c-tabs、c-spaces 不會跟著更新。
 
+在左邊的 space 上按右鍵，跳出的選單是 `c-menu`，從 herdr 0.1.18 內建的 `menu` clone 來的。它多了一項「討論（k-chat）」：打開 k-chat 視窗，以那個 space 當主 space。沒裝 k-chat 的話，點了沒有反應。c-menu 跟著 c-tabs 的安裝程式一起裝。
+
 左邊側邊欄縮成窄條時，不顯示藍點。收起的狀態只記在這台電腦。
 
 ## k-chat：多 agent 討論（fork）
@@ -159,7 +161,10 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - 成員預設只能讀檔和搜尋。開討論時打開「允許主席開 YOLO」的話，主席判斷該動手時可以讓一個成員開 YOLO 一輪（不問權限，可以改檔、跑指令）。這個選項預設關。
 - 紀錄存在主 space 的 repo：`doc/chat/<主題>.md`。
 
-從指令面板找「討論／聊天（k-chat）」開啟，或跑 `herdr-app do mod.open --name k-chat`。目前顯示的 space 就是主 space。
+開啟方法：
+
+- 在左邊的 space 上按右鍵，選「討論（k-chat）」。那個 space 就是主 space。要先裝 c-tabs、c-spaces（右鍵選單是它們帶的 `c-menu`）。
+- 從指令面板找「討論／聊天（k-chat）」，或跑 `herdr-app do mod.open --name k-chat`。目前顯示的 space 就是主 space。
 
 需要 Node 18 以上、`hc`（herdr-core），以及成員用的 CLI（`claude`、`codex` 或 `agy`）。每次發言都會呼叫一次 agent，會用到額度。
 
@@ -317,11 +322,11 @@ powershell -ExecutionPolicy Bypass -File mods\c-clip\install.ps1
 powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
 ```
 
-安裝程式會複製兩個 mod，再把目前版面裡的 `"mod": "tabs"` 改成 `"c-tabs"`、`"mod": "spaces"` 改成 `"c-spaces"`。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
+安裝程式會複製 c-tabs、c-spaces、c-menu 三個 mod，再把目前版面裡的 `"mod": "tabs"` 改成 `"c-tabs"`、`"mod": "spaces"` 改成 `"c-spaces"`。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
 
 **手動安裝：**
 
-1. 把 `mods/c-tabs/` 和 `mods/c-spaces/` 裡的檔案（`install.ps1` 除外）複製到 `~/.config/herdr-app/mods/` 底下同名的資料夾。
+1. 把 `mods/c-tabs/`、`mods/c-spaces/`、`mods/c-menu/` 裡的檔案（`install.ps1` 除外）複製到 `~/.config/herdr-app/mods/` 底下同名的資料夾。
 2. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `"mod": "tabs"` 改成 `"mod": "c-tabs"`，`"mod": "spaces"` 改成 `"mod": "c-spaces"`。不要改 herdr 內建的版面，重開就會還原。
 
 要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。
