@@ -13,6 +13,15 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView, ScrollHandle } from "gpui-base";
 import { spaces as herdrSpaces, panes, exec, readTextFile, appHome, theme, props, closeOverlay, run, notify, checking } from "herdr";
 
+// herdr-mods fork: models are picked from a list, not typed. [model id as the CLI takes it, label].
+// A source with no list runs its CLI's own default. Gemini goes through `agy` (`agy models`).
+const MODELS = {
+  claude: [["claude-fable-5-2", "Fable 5.2"], ["claude-opus-5-5", "Opus 5.5"], ["claude-sonnet-5-5", "Sonnet 5.5"], ["claude-haiku-5-5", "Haiku 5.5"]],
+  gemini: [["gemini-4-neon-high", "Neon"], ["gemini-4-carbon-high", "Carbon"], ["gemini-4-hydrogen-high", "Hydrogen"]],
+};
+const MEMBER_MODEL = { claude: "claude-opus-5-5", gemini: "gemini-4-neon-high" };
+const CHAIR_MODEL = { claude: "claude-fable-5-2", gemini: "gemini-4-neon-high" };
+
 // herdr-mods fork: a space's `folder` is where it was opened and never changes; after a `cd` its
 // terminals are somewhere else. Use the live folder of the first terminal in its first tab instead,
 // and the space's folder only when it has no terminal.
@@ -64,8 +73,8 @@ export default class Chat extends View {
     this.rounds = InputState.new({ placeholder: "12", value: "12" });
     this.have = null;         // which sources this machine's PATH has ({ claude, codex, gemini, hermes }), null: not asked yet
     this.src = new Map();     // new form: space id → its member's source
-    this.models = new Map();  // new form: space id → its member's model field
-    this.chairSrc = "claude"; this.chairModel = InputState.new({ placeholder: "模型(空白 = 預設)", value: "sonnet" });
+    this.models = new Map();  // new form: space id → its member's model (an id from MODELS, or null)
+    this.chairSrc = "claude"; this.chairModel = CHAIR_MODEL.claude;
     this.say = InputState.new({ placeholder: "說點什麼… @成員 指定下一個發言 · /stop 中止這一輪 · /end 收尾" });
     this.ask = InputState.new({ placeholder: "說點什麼…(Enter 送出)· /stop 中止這一輪" }); // a plain conversation's box
     this.ask.on("submit", (_e, cx) => this.send(this.ask.value(), cx));
@@ -190,11 +199,11 @@ export default class Chat extends View {
     if (m.machine) { this.error = `主 Space 要在這台機器上(${m.name} 在 ${m.machine});成員可以在別台。`; cx.notify(); return; }
     if (!topic || !opening) { this.error = "主題和開場都要填。"; cx.notify(); return; }
     const list = spaces().filter((s) => this.picked.has(s.id))
-      .map((s) => ({ name: s.name, space: s.name, machine: s.machine, cwd: s.folder, agent: this.src.get(s.id) ?? "claude", model: this.models.get(s.id)?.value().trim() || null }));
+      .map((s) => ({ name: s.name, space: s.name, machine: s.machine, cwd: s.folder, agent: this.src.get(s.id) ?? "claude", model: this.models.has(s.id) ? this.models.get(s.id) : MEMBER_MODEL[this.src.get(s.id) ?? "claude"] ?? null }));
     if (!list.length) { this.error = "至少邀一個 agent。"; cx.notify(); return; }
     this.act("建立討論…", cx, async (cx) => {
       const path = await this.cmd(["new", "--repo", m.folder, "--topic", topic, "--title", topic, "--space", m.name, "--members", JSON.stringify(list), "--say", opening,
-        "--chair-agent", this.chairSrc, ...(this.chairModel.value().trim() ? ["--chair-model", this.chairModel.value().trim()] : []),
+        "--chair-agent", this.chairSrc, ...(this.chairModel ? ["--chair-model", this.chairModel] : []),
         "--max-rounds", String(Number(this.rounds.value()) > 0 ? Number(this.rounds.value()) : 12), ...(this.yolo ? ["--yolo"] : ["--no-yolo"])]);
       this.topic.set_value(""); this.opening.set_value("");
       this.statePath = path;
@@ -240,6 +249,22 @@ export default class Chat extends View {
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => pick(src, cx))
         .tooltip(missing ? `這台的 PATH 找不到 ${bin}` : `${label}(${bin})`).child(label);
     }));
+
+    // herdr-mods fork: the model for that source, one chip on. No list: the CLI's own default.
+    const modelChips = (id, src, value, pick) => {
+      const list = MODELS[src] ?? [];
+      if (!list.length) return h_flex().child(div().text_size(11).text_color(t.dim).child("模型:這個來源用 CLI 的預設"));
+      return h_flex().gap(4).flex_wrap().items_center()
+        .child(div().flex_none().text_size(11).text_color(t.dim).child("模型"))
+        .children(list.map(([model, label]) => {
+          const on = value === model;
+          return h_flex().id(`${id}-${model}`).h(22).px(8).items_center().rounded(6).flex_none().border_1().text_size(11).cursor_pointer()
+            .border_color(on ? t.accent : t.input).bg(t.raised).text_color(on ? t.accent : t.muted)
+            .hover((st) => st.opacity(0.85))
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => pick(model, cx))
+            .tooltip(model).child(label);
+        }));
+    };
 
     const top = (title, ...right) => h_flex().h(44).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
       .when(this.view !== "list", (el) => el.child(div().id("k-chat-back").w(20).cursor_pointer().text_color(t.muted)
@@ -292,20 +317,20 @@ export default class Chat extends View {
               { on: this.yolo, tip: "開:主席可以讓某個成員某一輪動手改檔(紀錄裡會有 🔓 一行),那輪結束就收回" })))
           .child(h_flex().gap(10).items_center()
             .child(div().text_size(12).text_color(t.muted).child("主席"))
-            .child(chips("k-chat-chair", this.chairSrc, null, (src, cx) => { this.chairSrc = src; this.chairModel.set_value(src === "claude" ? "sonnet" : ""); cx.notify(); }))
-            .child(field(this.chairModel).w(190)))
+            .child(chips("k-chat-chair", this.chairSrc, null, (src, cx) => { this.chairSrc = src; this.chairModel = CHAIR_MODEL[src] ?? null; cx.notify(); })))
+          .child(modelChips("k-chat-chair-model", this.chairSrc, this.chairModel, (id, cx) => { this.chairModel = id; cx.notify(); }))
           .child(div().pt(6).text_size(11).font_semibold().text_color(t.muted).child(`邀請(${this.picked.size})· 每位可以選模型來源`))
           .children(all.map((sp, i) => {
-            const on = this.picked.has(sp.id);
-            return h_flex().gap(8).items_center()
-              .child(tick(`k-chat-pick-${i}`, on, sp.name, `${sp.machine ? `${sp.machine} · ` : ""}${sp.folder}`, (_e, cx) => {
-                if (on) this.picked.delete(sp.id);
-                else { this.picked.add(sp.id); if (!this.models.has(sp.id)) this.models.set(sp.id, InputState.new({ placeholder: "模型(空白 = 預設)" })); }
-                cx.notify();
-              }).flex_1().min_w(0))
-              .when(on, (el) => el
-                .child(chips(`k-chat-src-${i}`, this.src.get(sp.id) ?? "claude", sp.machine, (src, cx) => { this.src.set(sp.id, src); this.models.get(sp.id)?.set_value(""); cx.notify(); }))
-                .child(field(this.models.get(sp.id)).w(150).flex_none()));
+            const on = this.picked.has(sp.id), src = this.src.get(sp.id) ?? "claude";
+            return v_flex().gap(4)
+              .child(h_flex().gap(8).items_center()
+                .child(tick(`k-chat-pick-${i}`, on, sp.name, `${sp.machine ? `${sp.machine} · ` : ""}${sp.folder}`, (_e, cx) => {
+                  if (on) this.picked.delete(sp.id);
+                  else { this.picked.add(sp.id); if (!this.models.has(sp.id)) this.models.set(sp.id, MEMBER_MODEL[src] ?? null); }
+                  cx.notify();
+                }).flex_1().min_w(0))
+                .when(on, (el) => el.child(chips(`k-chat-src-${i}`, src, sp.machine, (next, cx) => { this.src.set(sp.id, next); this.models.set(sp.id, MEMBER_MODEL[next] ?? null); cx.notify(); }))))
+              .when(on, (el) => el.child(modelChips(`k-chat-model-${i}`, src, this.models.get(sp.id) ?? null, (id, cx) => { this.models.set(sp.id, id); cx.notify(); }).pl(23)));
           })),
         note());
     }
@@ -346,14 +371,14 @@ export default class Chat extends View {
       this.inviting ? v_flex().flex_none().max_h(240).overflow_y_scrollbar().p(8).gap(2).border_b(1).border_color(t.border)
         .child(h_flex().min_h(30).px(8).gap(9).items_center()
           .child(div().flex_1().min_w(0).truncate().child(`主席 · 現在是 ${sourceLabel(s?.chair)}`))
-          .child(chips("k-chat-chair-set", sourceId(s?.chair), null, (src, cx) => this.act("換主席…", cx, () => this.cmd(["set", this.statePath, `chair_agent=${src}`])))))
+          .child(chips("k-chat-chair-set", sourceId(s?.chair), null, (src, cx) => this.act("換主席…", cx, () => this.cmd(["set", this.statePath, `chair_agent=${src}`, ...(CHAIR_MODEL[src] ? [`chair_model=${CHAIR_MODEL[src]}`] : [])])))))
         .when(!others.length, (el) => el.child(div().p(6).text_size(12).text_color(t.dim).child("所有 Space 都已經在討論裡。")))
         .children(others.map((sp, i) => h_flex().min_h(30).px(8).gap(9).items_center()
           .child(div().flex_none().child(sp.name))
           .child(div().flex_1().min_w(0).truncate().text_right().text_size(11).text_color(t.dim).child(`${sp.machine ? `${sp.machine} · ` : ""}${sp.folder}`))
           .child(chips(`k-chat-inv-${i}`, null, sp.machine, (src, cx) => {
             this.inviting = false;
-            this.act("邀請…", cx, () => this.cmd(["invite", this.statePath, JSON.stringify({ name: sp.name, space: sp.name, machine: sp.machine, cwd: sp.folder, agent: src })]));
+            this.act("邀請…", cx, () => this.cmd(["invite", this.statePath, JSON.stringify({ name: sp.name, space: sp.name, machine: sp.machine, cwd: sp.folder, agent: src, model: MEMBER_MODEL[src] ?? null })]));
           })))) : div(),
       v_flex().id("k-chat-record").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).p(12).gap(10)
         .children(this.msgs.map((x, i) => v_flex().flex_none().gap(3).px(11).py(8).rounded(9)
