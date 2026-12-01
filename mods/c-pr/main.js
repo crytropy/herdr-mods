@@ -11,8 +11,8 @@ const CONFIG = "mods/c-pr/config.json";
 const KEY_MERGED = "c-pr.merged";
 // GitHub 的搜尋要過一下才會反映剛合併的 PR。
 const AFTER_MERGE_MS = 3000;
-// 轉圈借 workspace-chrome 的圖示，agents 面板的轉圈也是這個。打勾、打叉、鎖頭是 c-pr 自己的。
-const ICONS = "mods/workspace-chrome";
+// 打勾、打叉、鎖頭、轉圈都是 c-pr 自己畫的粗筆刷風格。
+const ICONS = "mods/c-pr";
 
 async function config() {
   const text = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
@@ -254,10 +254,10 @@ export default class GhPrs extends View {
   }
 
   tag([text, color, icon], t) {
-    const mark = icon === "ok" ? svg("mods/c-pr/check.svg").size(12)
-      : icon === "bad" ? svg("mods/c-pr/x.svg").size(11)
+    const mark = icon === "ok" ? svg(`${ICONS}/check.svg`).size(12)
+      : icon === "bad" ? svg(`${ICONS}/x.svg`).size(11)
       : icon === "run" ? svg(`${ICONS}/spinner.svg`).size(11).spin(900)
-      : icon === "lock" ? svg("mods/c-pr/lock.svg").size(11)
+      : icon === "lock" ? svg(`${ICONS}/lock.svg`).size(11)
       : null;
     return h_flex().gap(3).items_center().text_color(color).text_size(11)
       .when(Boolean(mark), (el) => el.child(mark.flex_none().text_color(color)))
