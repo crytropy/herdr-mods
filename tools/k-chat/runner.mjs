@@ -432,19 +432,18 @@ function main() {
     }
     case "card": L.drop(need().inbox, { type: "card", todos: String(o._[1] ?? "").split(",").filter(Boolean).map(Number) }); break;
     case "quit": L.drop(need().inbox, { type: "quit" }); break;
-    // herdr-mods fork: a discussion you didn't want to keep. Stops its runner (quit, then kill after
-    // 10 s), then removes the record, the state, its .tmp and the inbox. Only a k-chat state file
-    // in a doc/chat/ folder.
+    // herdr-mods fork: a discussion you didn't want to keep. Asks its runner to quit (the inbox, never
+    // a kill: the pid comes from a file in the repo), then removes the record, the state, its .tmp
+    // and the inbox. Only a k-chat state file in a doc/chat/ folder.
     case "delete": {
       const f = need(), s = L.load(statePath);
       if (path.basename(path.dirname(statePath)) !== "chat" || path.basename(path.dirname(path.dirname(statePath))) !== "doc") throw new Error(`${statePath} 不在 doc/chat/ 裡`);
-      const alive = (r) => { try { return Boolean(r?.pid) && r.host === os.hostname() && Date.now() - (r.at ?? 0) < 30000 && (process.kill(r.pid, 0), true); } catch { return false; } };
-      if (alive(s.runner)) {
+      const hosting = (r) => { const age = Date.now() - (r?.at ?? 0); return Boolean(r?.pid) && age >= 0 && age < 30000; };
+      if (hosting(s.runner)) {
         L.drop(f.inbox, { type: "quit" });
         const until = Date.now() + 10000;
-        while (Date.now() < until && alive(L.load(statePath).runner)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
-        const r = L.load(statePath).runner;
-        if (alive(r)) try { process.kill(r.pid); } catch {}
+        while (Date.now() < until && hosting(L.load(statePath).runner)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+        if (hosting(L.load(statePath).runner)) throw new Error("主持程式 10 秒內沒有停下來,沒有刪除。稍後再試一次");
       }
       for (const p of [f.md, f.json, `${f.json}.tmp`]) fs.rmSync(p, { force: true });
       fs.rmSync(f.inbox, { recursive: true, force: true });
