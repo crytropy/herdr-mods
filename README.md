@@ -137,10 +137,10 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 
 ### Git 按鈕（c-git）
 
-分頁列右邊、Files 旁邊多一個 Git 按鈕，顯示目前資料夾的 git 狀態，例如 `main 5 分支 · 2 wt ●3`：
+分頁列右邊、Files 旁邊多一個 Git 按鈕，顯示目前資料夾的 git 狀態，例如 `main 5 br · 2 wt ●3`：
 
 - `main`：目前的分支。
-- `5 分支`：本機有幾個分支。
+- `5 br`：本機有幾個分支（branch）。
 - `2 wt`：有幾個 worktree（含主資料夾）。
 - `●3`：有 3 個檔案還沒 commit（含新檔）。沒有就不顯示。
 
