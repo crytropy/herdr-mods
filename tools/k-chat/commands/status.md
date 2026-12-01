@@ -1,6 +1,6 @@
 ---
 description: 看這個 repo 的討論:哪幾場、第幾輪、誰在發言、最後說了什麼
-argument-hint: [主題]
+argument-hint: "[主題]"
 allowed-tools: Bash(node:*), Read
 ---
 

@@ -1,0 +1,14 @@
+{
+  "name": "herdr-mods",
+  "owner": { "name": "crytropy" },
+  "plugins": [
+    {
+      "name": "k-chat",
+      "source": "./tools/k-chat",
+      "version": "0.1.0",
+      "description": "多 agent 討論群（主席制）：開討論、邀 agent、替 Owner 發言。fork 自 kirinchen/herdr-essentials 的 k-chat（Apache-2.0）。",
+      "category": "productivity",
+      "keywords": ["herdr", "multi-agent", "discussion"]
+    }
+  ]
+}

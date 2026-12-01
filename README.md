@@ -143,6 +143,8 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - 「允許主席開 YOLO」預設改成關。要開的話，在新增討論的表單打開，或用 `runner.mjs new --yolo`。原作預設是開，而且是 `--no-yolo` 才關。
 - 唯讀的成員拿掉 `WebFetch`，只留讀檔、搜尋和 `WebSearch`。這樣被檔案裡藏的指令操控時，成員沒辦法把內容送到外部網址。
 - 啟動 agent 前，再檢查一次狀態檔裡的 `model`、`session`、`fork`。不是英數和少數符號的話，就拒絕執行。Windows 上 agent 透過 `cmd.exe` 啟動，這樣可以防止被改過的狀態檔夾帶指令。
+- plugin 指令檔的 `argument-hint` 加上引號。原作沒加引號，YAML 讀不懂，指令的說明和權限設定會被整段忽略。
+- repo 根目錄加了 `.claude-plugin/marketplace.json`，讓 Claude Code 能從這個 repo 安裝 plugin。
 
 其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
 
@@ -328,4 +330,10 @@ powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
 1. 把 `mods/k-chat/` 複製到 `~/.config/herdr-app/mods/k-chat/`。
 2. 把 `tools/k-chat/`（含 `.claude-plugin/`）複製到 `~/.config/herdr-app/tools/k-chat/`。mod 從這裡找主持程式 `runner.mjs`。
 
-`tools/k-chat/` 也是一個 Claude Code plugin（`/k-chat:new`、`/k-chat:say`…），讓 Claude 在自己的 session 裡開討論。只用 herdr 的畫面的話，不用裝 plugin。
+`tools/k-chat/` 也是一個 Claude Code plugin，讓 Claude 在對話裡開討論、替你發言。只用 herdr 的視窗的話，不用裝。要裝的話，在 Claude Code 打：
+
+```
+/plugin install k-chat --marketplace crytropy/herdr-mods
+```
+
+裝好後有 `/k-chat:new`、`/k-chat:say`、`/k-chat:invite`、`/k-chat:status` 四個指令，新開的 session 才會出現。plugin 只呼叫 `runner.mjs`，所以上面兩個資料夾還是要先複製好。

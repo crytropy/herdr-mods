@@ -1,6 +1,6 @@
 ---
 description: 在討論裡替 Owner 發言(@成員 指定下一個、/stop 中止這一輪、/end 收尾)
-argument-hint: [主題] <要說的話>
+argument-hint: "[主題] <要說的話>"
 allowed-tools: Bash(node:*)
 ---
 

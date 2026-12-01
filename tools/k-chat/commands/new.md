@@ -1,6 +1,6 @@
 ---
 description: 開一場多 agent 討論(主席制):建檔、邀成員、啟動主持程式
-argument-hint: <主題> —— <開場要討論什麼> [成員:repo 名或資料夾…]
+argument-hint: "<主題> —— <開場要討論什麼> [成員:repo 名或資料夾…]"
 allowed-tools: Bash(node:*), Bash(hc:*)
 ---
 
