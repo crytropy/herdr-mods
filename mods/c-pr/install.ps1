@@ -85,7 +85,7 @@ function Use-OwnLayout {
 Use-OwnLayout
 
 New-Item -ItemType Directory -Force $target | Out-Null
-foreach ($file in 'main.js', 'link.js', 'mod.json', 'jsconfig.json', 'lock.svg', 'check.svg', 'x.svg') {
+foreach ($file in 'main.js', 'link.js', 'mod.json', 'jsconfig.json', 'lock.svg', 'check.svg', 'x.svg', 'spinner.svg') {
     Copy-Item -Force (Join-Path $PSScriptRoot $file) (Join-Path $target $file)
 }
 
