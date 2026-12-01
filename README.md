@@ -27,6 +27,7 @@
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
 | [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
+| [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出所有 mod：哪些在版面上、有沒有錯誤、repo 裡有沒有新版，按一下就更新。 |
 | [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
 安裝方式在最下面的[安裝](#安裝)。
@@ -200,6 +201,20 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 
 需要 Node 18 以上、`hc`（herdr-core），以及成員用的 CLI（`claude`、`codex` 或 `agy`）。每次發言都會呼叫一次 agent，會用到額度。
 
+## c-mods：Mod 管理
+
+左下角 Settings 上面多一排 **Mods**。點下去（或命令面板打「Mod 管理」）開出 Mod 管理視窗：
+
+- 分成「我的 MOD」和「HERDR 內建」兩組。
+- 標籤：**版面中**（目前的版面有用到）、**有新版**（repo 裡的檔案跟裝好的不一樣）、**未安裝**（repo 有、還沒裝）、**錯誤**（`herdr-app status` 報的錯）。
+- **更新**：把 repo 的檔案複製過去（不含 `install.ps1`、`jsconfig.json`），herdr 馬上換新版。比對時不管換行是 CRLF 還是 LF。
+- **安裝**：repo 有、還沒裝、又沒有 `install.ps1` 的 mod，直接複製過去。有 `install.ps1` 的會顯示安裝指令，請自己跑。
+- **資料夾**：用檔案總管打開那個 mod 的資料夾。
+
+左下角那塊本來是 herdr 內建的 `workspace-chrome`，c-mods 換掉它，Settings、Add machine 照舊。
+
+只能在 Windows 用（靠 PowerShell 讀檔、複製）。
+
 ## 檔案總管右鍵開啟（Windows）
 
 這不是 mod。它在檔案總管的右鍵選單加一個「在 herdr 開啟」：herdr 會用那個資料夾開一個新 space，然後跳到最前面。
@@ -367,6 +382,20 @@ powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
    ```
 
 要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。不要 Git 按鈕的話，刪掉 `c-git` 那個區塊。
+
+### c-mods
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mods\c-mods\install.ps1
+```
+
+安裝程式會：
+
+1. 把 `mods/c-mods/` 複製到 `~/.config/herdr-app/mods/c-mods/`。
+2. 寫 `config.json`，記下這個 repo 在哪（「更新」從這裡複製）。repo 搬家了就再跑一次。
+3. 把目前版面左下角（`sidebar-footer`）的 `workspace-chrome` 換成 `c-mods`，高度加一排。
+
+要改回原本的樣子，把版面裡 `sidebar-footer` 的 `c-mods` 改回 `workspace-chrome`。
 
 ### k-chat
 
