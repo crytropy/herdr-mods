@@ -27,7 +27,7 @@ node ${CLAUDE_PLUGIN_ROOT}/runner.mjs <指令> …
 
 | 指令 | 做什麼 |
 |---|---|
-| `new --repo <主 repo> --topic <主題> --members '<JSON>' --say '<開場>' [--max-rounds 12] [--chair-agent claude] [--chair-model sonnet] [--no-yolo]` | 建檔,印出 `<主題>.json` 的路徑。還不會開始跑 |
+| `new --repo <主 repo> --topic <主題> --members '<JSON>' --say '<開場>' [--max-rounds 12] [--chair-agent claude] [--chair-model sonnet] [--yolo]` | 建檔,印出 `<主題>.json` 的路徑。還不會開始跑 |
 | `start <state.json>` | 在 herdr-core 開一個自己的 terminal 來主持(`hc run --keep`,不佔側欄),並在 Herdr App 的排版加一個對話 tab「💬 主題」。關掉你這個 session、關掉 App 視窗都照跑 |
 | `run <state.json>` | 就在目前這個 terminal 主持(前景,會一直跑)。沒有 herdr-core 時用 |
 | `list --repo <主 repo>` | 這個 repo 的討論(JSON) |
@@ -49,7 +49,7 @@ node ${CLAUDE_PLUGIN_ROOT}/runner.mjs <指令> …
 
 1. 每一輪:收 Owner 的訊息 → 主席(沒有任何工具)輸出 `{say, next, ask, yolo, done, reason}`(`say` = 主席自己要說的話,可以空;寫在點名那一則的前面) → 那位成員發言 → 寫進紀錄。
 2. 成員**預設唯讀**:Claude 只有讀檔、搜尋、查網頁的工具,不載 MCP;Codex 是唯讀沙箱;Gemini(agy)用只對那一次有效的 deny 規則擋寫檔、指令與 MCP(agy 要支援 `--settings`,太舊會直接失敗);真的看到它寫了檔 / 跑了指令,主持程式也會中止那一輪並記在紀錄裡。
-3. 主席判斷大家已經談定要動手時,可以讓**一個成員的一輪**開 YOLO(不問權限,可改檔、跑指令,在他自己的資料夾裡)。紀錄會有一行 `🔓 主席授權 <成員> YOLO:<理由>`;下一輪就收回。`--no-yolo` 或 `set allow_yolo=false` 會把這個權力關掉。
+3. 主席判斷大家已經談定要動手時,可以讓**一個成員的一輪**開 YOLO(不問權限,可改檔、跑指令,在他自己的資料夾裡)。紀錄會有一行 `🔓 主席授權 <成員> YOLO:<理由>`;下一輪就收回。這個權力預設關,`--yolo` 或 `set allow_yolo=true` 才打開。
 4. 到輪數上限、主席說 `done`、或 Owner `/end` → 主席寫結論(決定 / 還沒談定 / 待辦),待辦存進 `todos`。**待辦不會自己變成卡**,要 Owner 說了才 `card`。
 5. 結束後 Owner 再發言,討論會重新開始(至少再給 6 輪)。
 
@@ -61,7 +61,7 @@ node ${CLAUDE_PLUGIN_ROOT}/runner.mjs <指令> …
 
 ## 紅線
 
-- **YOLO 是讓別的 agent 不問權限動手**。開討論前跟使用者確認要不要允許;使用者沒說就照預設(允許,但由主席判斷),並在回報裡講清楚「主席可以授權成員動手」。成員的資料夾裡有不能動的東西時,用 `--no-yolo`。
+- **YOLO 是讓別的 agent 不問權限動手**。開討論前跟使用者確認要不要允許;使用者沒說就照預設(關)。使用者明講要開才加 `--yolo`,並在回報裡講清楚「主席可以授權成員動手」。
 - 你是替 Owner 傳話:`say` 的內容照使用者的意思寫,不要自己加戲、不要替他做決定(`/end`、`card`、`allow_yolo` 都是他的決定)。
 - 你自己如果是被邀進討論的成員(你的提示裡會寫「你被邀請進一場多 agent 討論」),**不要**再呼叫這些指令:你的回答會由主持程式貼進紀錄。
 - `quit`、`hc kill` 只對這場討論自己的主持程式做;不要動別的 terminal。

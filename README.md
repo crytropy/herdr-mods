@@ -137,14 +137,21 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 
 **來源**：fork 自 Kirin 的 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials) 的 [`k-chat/`](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)，commit [`8981d8a`](https://github.com/kirinchen/herdr-essentials/tree/8981d8ade0f7facec72e1af6a63816710f87c83c/k-chat)。授權是 Apache License 2.0，全文在 [`mods/k-chat/LICENSE`](mods/k-chat/LICENSE)。
 
-這裡的改動只有一個：`mod.json` 加了指令面板的項目「討論／聊天（k-chat）」。其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
+跟原作不同的地方：
+
+- `mod.json` 加了指令面板的項目「討論／聊天（k-chat）」。
+- 「允許主席開 YOLO」預設改成關。要開的話，在新增討論的表單打開，或用 `runner.mjs new --yolo`。原作預設是開，而且是 `--no-yolo` 才關。
+- 唯讀的成員拿掉 `WebFetch`，只留讀檔、搜尋和 `WebSearch`。這樣被檔案裡藏的指令操控時，成員沒辦法把內容送到外部網址。
+- 啟動 agent 前，再檢查一次狀態檔裡的 `model`、`session`、`fork`。不是英數和少數符號的話，就拒絕執行。Windows 上 agent 透過 `cmd.exe` 啟動，這樣可以防止被改過的狀態檔夾帶指令。
+
+其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
 
 ![k-chat](mods/k-chat/preview.png)
 
 - 開一場討論：寫主題和開場白，選要邀哪些 space 的 agent。每個成員在自己的 repo 裡回答。
 - 主席 agent 每一輪決定誰發言、問什麼。最後寫結論：已決定、還沒談定、待辦。
 - 也可以只找一個 agent 一對一聊，不經主席。
-- 成員預設只能讀檔、搜尋、查網頁。主席判斷該動手時，可以讓一個成員開 YOLO 一輪（不問權限，可以改檔、跑指令）。開討論時可以關掉這個權力。
+- 成員預設只能讀檔和搜尋。開討論時打開「允許主席開 YOLO」的話，主席判斷該動手時可以讓一個成員開 YOLO 一輪（不問權限，可以改檔、跑指令）。這個選項預設關。
 - 紀錄存在主 space 的 repo：`doc/chat/<主題>.md`。
 
 從指令面板找「討論／聊天（k-chat）」開啟，或跑 `herdr-app do mod.open --name k-chat`。目前顯示的 space 就是主 space。

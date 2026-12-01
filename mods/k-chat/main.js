@@ -44,7 +44,7 @@ export default class Chat extends View {
     this.topics = [];         // this repo's discussions: { path, title, status, round, members }
     this.statePath = null; this.state = null; this.record = ""; this.msgs = [];
     this.picked = new Set();  // spaces ticked in the new form / to-dos ticked for cards
-    this.inviting = false; this.busy = null; this.error = null; this.yolo = true;
+    this.inviting = false; this.busy = null; this.error = null; this.yolo = false; // herdr-mods fork: off unless the Owner turns it on
     this.scroll = ScrollHandle.new();
     this.topic = InputState.new({ placeholder: "主題,例:k-chat 要不要支援 Codex(檔名取其中的英數)" });
     this.opening = InputState.new({ placeholder: "開場:要大家討論什麼?" });
@@ -169,7 +169,7 @@ export default class Chat extends View {
     this.act("建立討論…", cx, async (cx) => {
       const path = await this.cmd(["new", "--repo", m.folder, "--topic", topic, "--title", topic, "--space", m.name, "--members", JSON.stringify(list), "--say", opening,
         "--chair-agent", this.chairSrc, ...(this.chairModel.value().trim() ? ["--chair-model", this.chairModel.value().trim()] : []),
-        "--max-rounds", String(Number(this.rounds.value()) > 0 ? Number(this.rounds.value()) : 12), ...(this.yolo ? [] : ["--no-yolo"])]);
+        "--max-rounds", String(Number(this.rounds.value()) > 0 ? Number(this.rounds.value()) : 12), ...(this.yolo ? ["--yolo"] : ["--no-yolo"])]);
       this.topic.set_value(""); this.opening.set_value("");
       this.statePath = path;
       await this.host();

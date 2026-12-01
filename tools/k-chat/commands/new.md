@@ -13,10 +13,10 @@ allowed-tools: Bash(node:*), Bash(hc:*)
    - 主 repo:預設是你現在的 repo(紀錄存在它的 `doc/chat/`)。
    - 成員:每位要有資料夾的絕對路徑。使用者只給 repo 名 → `hc ls --json` 找 `cwd` 對得上的;位址有 `<機器>/` 前綴的要帶 `machine`。找不到就問,不要猜路徑。使用者說了要用哪家模型(Codex、Gemini…)→ 那位加 `"agent"`(有指定模型再加 `"model"`);主席的用 `--chair-agent` / `--chair-model`。
    - **只跟一個 agent 對話**(使用者說「一般對話」「一對一」「直接問 X」)→ 成員只放那一位,`new` 加 `--direct`(不經主席,沒有輪數上限)。預設它只能讀;使用者明說要它動手才加 `--act`,並在回報裡明講「它可以不問權限改檔、跑指令」。
-2. **YOLO**:使用者沒提 → 照預設(允許主席授權),但在回報裡明講;他說「只討論、不要動手」→ 加 `--no-yolo`。
+2. **YOLO**:預設關(主席不能授權)。使用者明講要讓主席可以授權成員動手 → 加 `--yolo`,並在回報裡明講。
 3. 建檔:
    ```bash
-   node ${CLAUDE_PLUGIN_ROOT}/runner.mjs new --repo "<主 repo>" --topic "<主題>" --members '<JSON 陣列>' --say "<開場>" [--max-rounds N] [--no-yolo]
+   node ${CLAUDE_PLUGIN_ROOT}/runner.mjs new --repo "<主 repo>" --topic "<主題>" --members '<JSON 陣列>' --say "<開場>" [--max-rounds N] [--yolo]
    ```
    印出來的是 `<主題>.json` 的路徑。「已經有這個主題」→ 問要接著那場(`/k-chat:say`)還是換個主題。
 4. 啟動主持程式:

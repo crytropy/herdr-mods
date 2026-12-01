@@ -4,7 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const READ_TOOLS = "Read,Grep,Glob,WebFetch,WebSearch";
+// herdr-mods fork: no WebFetch, so a member steered by text it read can't send it to a URL.
+export const READ_TOOLS = "Read,Grep,Glob,WebSearch";
 export const TAIL = 60000; // characters of the record a prompt carries at most
 
 // Where a member (or the chair) gets its model from: the CLI that is started for it.
@@ -78,7 +79,7 @@ export function newState({ repo, topic, title, space, list, chairAgent, chairMod
   return {
     direct: Boolean(direct), act: Boolean(direct && act),
     k_chat: 1, topic: slug(topic), title: title || topic, repo, space: space || path.basename(repo),
-    chair: { agent, model: modelName(chairModel) ?? SOURCES[agent].chair }, allow_yolo: allowYolo !== false, max_rounds: Number(maxRounds) > 0 ? Number(maxRounds) : 12,
+    chair: { agent, model: modelName(chairModel) ?? SOURCES[agent].chair }, allow_yolo: allowYolo === true, max_rounds: Number(maxRounds) > 0 ? Number(maxRounds) : 12,
     round: 0, status: "running", now: { phase: "idle", who: null, since: Date.now() },
     members: members(list), queue: [], todos: [], failures: 0, runner: null,
   };
@@ -247,7 +248,15 @@ ${turn.yolo ? "\n主席授權你這一輪動手(YOLO):可以改檔、跑指令,�
 //   `resume`, which doesn't take --sandbox). Gemini (agy): deny rules for this run only, which win over
 //   its agent mode (its default one edits files). An agy without --settings refuses to start. guard()
 //   ends the turn when a write or a command went through anyway.
+// herdr-mods fork: the state file sits in the repo, so check what it gives us again here, right
+// before it becomes an argument (on Windows an npm CLI goes through cmd.exe).
+const sessionId = (x) => {
+  if (x == null || x === "") return x;
+  if (!/^[A-Za-z0-9][\w.:-]{0,127}$/.test(String(x))) throw new Error(`session 編號不對:${x}`);
+  return x;
+};
 export function memberArgv(m, yolo) {
+  m = { ...m, model: modelName(m.model), session: sessionId(m.session), fork: sessionId(m.fork) };
   const agent = source(m.agent), model = m.model ? ["--model", m.model] : [];
   if (agent === "codex") {
     const mode = yolo ? ["--dangerously-bypass-approvals-and-sandbox"] : ["--sandbox", "read-only"];
@@ -285,7 +294,8 @@ const HERMES_READ = "web", HERMES_CHAIR = ["-t", "todo", "--ignore-rules"];
 
 // The chair: no tools (Claude), nothing it may read or change (Gemini), nothing it may change (Codex). `schemaFile` holds the schema for Codex.
 export function chairArgv(chair, schema, schemaFile) {
-  const agent = source(chair?.agent), model = chair?.model ? ["--model", chair.model] : [];
+  const chairModel = modelName(chair?.model);
+  const agent = source(chair?.agent), model = chairModel ? ["--model", chairModel] : [];
   if (agent === "codex") return { agent, bin: "codex", args: ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", ...model, "--output-schema", schemaFile, "-"] };
   if (agent === "gemini") return { agent, bin: "agy", args: [...AGY, ...AGY_CHAIR, ...model, "--json-schema", JSON.stringify(schema)], guard };
   if (agent === "hermes") return { agent, bin: "hermes", args: [...HERMES, ...HERMES_CHAIR, ...model], guard: hermesGuard };
