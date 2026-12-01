@@ -171,6 +171,19 @@ export default class Chat extends View {
     });
   }
 
+  // herdr-mods fork: a discussion you didn't want to keep. First click asks, second deletes: the
+  // runner stops and its record, state and inbox go; its "💬" tab closes.
+  remove(x, cx) {
+    if (this.deleting !== x.path) { this.deleting = x.path; cx.notify(); return; }
+    this.deleting = null;
+    this.act("刪除…", cx, async () => {
+      await this.cmd(["delete", x.path]);
+      const name = `💬 ${x.title}`.slice(0, 40);
+      for (const sp of herdrSpaces()) for (const tab of sp.tabs) if (tab.name === name) run("tab.close", { id: tab.id, confirmed: true });
+      await this.loadTopics();
+    });
+  }
+
   create(cx) {
     const m = this.main(), topic = this.topic.value().trim(), opening = this.opening.value().trim();
     if (!m) { this.error = "沒有 Space:先開一個 Space 當主 Space。"; cx.notify(); return; }
@@ -254,7 +267,13 @@ export default class Chat extends View {
             .child(v_flex().flex_1().min_w(0)
               .child(div().truncate().child(x.title))
               .child(div().truncate().text_size(11).text_color(t.dim).child(x.members.map((n, j) => (x.sources?.[j] ? `${n}(${x.sources[j]})` : n)).join("、"))))
-            .child(div().flex_none().text_size(11).text_color(t.dim).child(x.porthole ? `porthole · ${x.round} 則` : `${x.status === "done" ? "已結束" : x.status === "waiting" ? "等 Owner" : "進行中"} · ${x.direct ? `一般對話 · ${x.round} 則` : `${x.round}/${x.max} 輪`}`)))),
+            .child(div().flex_none().text_size(11).text_color(t.dim).child(x.porthole ? `porthole · ${x.round} 則` : `${x.status === "done" ? "已結束" : x.status === "waiting" ? "等 Owner" : "進行中"} · ${x.direct ? `一般對話 · ${x.round} 則` : `${x.round}/${x.max} 輪`}`))
+            .when(!x.porthole, (el) => el.child(div().id(`k-chat-del-${i}`).flex_none().px(6).py(2).rounded(5).text_size(11).cursor_pointer()
+              .text_color(this.deleting === x.path ? t.blocked : t.dim).hover((st) => st.bg(t.raised).text_color(t.blocked))
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+              .on_click((_e, cx) => { cx.stop_propagation(); this.remove(x, cx); })
+              .tooltip("刪掉這場討論的紀錄、狀態檔和收件匣,並停掉主持程式")
+              .child(this.deleting === x.path ? "確定刪除?" : "刪除"))))),
         note());
     }
 

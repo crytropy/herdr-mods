@@ -22,6 +22,7 @@
 //   runner.mjs sources                 which of those CLIs this machine has, as JSON
 //   runner.mjs card <state.json> 0,2   open Tide cards for those to-dos of the conclusion
 //   runner.mjs quit <state.json>       the runner leaves (the record stays)
+//   runner.mjs delete <state.json>     stop the runner, then remove the record, state and inbox (herdr-mods fork)
 //
 // Only the runner writes the state and the record; everything else goes through the inbox
 // (doc/chat/<topic>.inbox/), so a window can close and open again without losing anything.
@@ -431,8 +432,27 @@ function main() {
     }
     case "card": L.drop(need().inbox, { type: "card", todos: String(o._[1] ?? "").split(",").filter(Boolean).map(Number) }); break;
     case "quit": L.drop(need().inbox, { type: "quit" }); break;
+    // herdr-mods fork: a discussion you didn't want to keep. Stops its runner (quit, then kill after
+    // 10 s), then removes the record, the state, its .tmp and the inbox. Only a k-chat state file
+    // in a doc/chat/ folder.
+    case "delete": {
+      const f = need(), s = L.load(statePath);
+      if (path.basename(path.dirname(statePath)) !== "chat" || path.basename(path.dirname(path.dirname(statePath))) !== "doc") throw new Error(`${statePath} 不在 doc/chat/ 裡`);
+      const alive = (r) => { try { return Boolean(r?.pid) && r.host === os.hostname() && Date.now() - (r.at ?? 0) < 30000 && (process.kill(r.pid, 0), true); } catch { return false; } };
+      if (alive(s.runner)) {
+        L.drop(f.inbox, { type: "quit" });
+        const until = Date.now() + 10000;
+        while (Date.now() < until && alive(L.load(statePath).runner)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+        const r = L.load(statePath).runner;
+        if (alive(r)) try { process.kill(r.pid); } catch {}
+      }
+      for (const p of [f.md, f.json, `${f.json}.tmp`]) fs.rmSync(p, { force: true });
+      fs.rmSync(f.inbox, { recursive: true, force: true });
+      console.log(JSON.stringify({ deleted: true, title: s.title }));
+      break;
+    }
     default:
-      console.error("用法:runner.mjs new|list|start|run|say|invite|set|card|quit|sources …(見檔頭)");
+      console.error("用法:runner.mjs new|list|start|run|say|invite|set|card|quit|delete|sources …(見檔頭)");
       process.exit(2);
   }
 }
