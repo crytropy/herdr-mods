@@ -27,6 +27,7 @@
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
 | [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。 |
+| [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
 安裝方式在最下面的[安裝](#安裝)。
 
@@ -131,6 +132,24 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 兩個 mod 是從 herdr 0.1.18 內建的 `tabs`、`spaces` clone 來改的，其他功能都一樣。herdr 之後更新這兩個內建 mod 時，c-tabs、c-spaces 不會跟著更新。
 
 左邊側邊欄縮成窄條時，不顯示藍點。收起的狀態只記在這台電腦。
+
+## k-chat：多 agent 討論（fork）
+
+**來源**：fork 自 Kirin 的 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials) 的 [`k-chat/`](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)，commit [`8981d8a`](https://github.com/kirinchen/herdr-essentials/tree/8981d8ade0f7facec72e1af6a63816710f87c83c/k-chat)。授權是 Apache License 2.0，全文在 [`mods/k-chat/LICENSE`](mods/k-chat/LICENSE)。
+
+這裡的改動只有一個：`mod.json` 加了指令面板的項目「討論／聊天（k-chat）」。其他檔案和原作相同。原作的完整說明在 [`mods/k-chat/RECIPE.md`](mods/k-chat/RECIPE.md)。
+
+![k-chat](mods/k-chat/preview.png)
+
+- 開一場討論：寫主題和開場白，選要邀哪些 space 的 agent。每個成員在自己的 repo 裡回答。
+- 主席 agent 每一輪決定誰發言、問什麼。最後寫結論：已決定、還沒談定、待辦。
+- 也可以只找一個 agent 一對一聊，不經主席。
+- 成員預設只能讀檔、搜尋、查網頁。主席判斷該動手時，可以讓一個成員開 YOLO 一輪（不問權限，可以改檔、跑指令）。開討論時可以關掉這個權力。
+- 紀錄存在主 space 的 repo：`doc/chat/<主題>.md`。
+
+從指令面板找「討論／聊天（k-chat）」開啟，或跑 `herdr-app do mod.open --name k-chat`。目前顯示的 space 就是主 space。
+
+需要 Node 18 以上、`hc`（herdr-core），以及成員用的 CLI（`claude`、`codex` 或 `agy`）。每次發言都會呼叫一次 agent，會用到額度。
 
 ## 檔案總管右鍵開啟（Windows）
 
@@ -294,3 +313,12 @@ powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
 2. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `"mod": "tabs"` 改成 `"mod": "c-tabs"`，`"mod": "spaces"` 改成 `"mod": "c-spaces"`。不要改 herdr 內建的版面，重開就會還原。
 
 要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。
+
+### k-chat
+
+沒有安裝程式，手動複製兩個資料夾：
+
+1. 把 `mods/k-chat/` 複製到 `~/.config/herdr-app/mods/k-chat/`。
+2. 把 `tools/k-chat/`（含 `.claude-plugin/`）複製到 `~/.config/herdr-app/tools/k-chat/`。mod 從這裡找主持程式 `runner.mjs`。
+
+`tools/k-chat/` 也是一個 Claude Code plugin（`/k-chat:new`、`/k-chat:say`…），讓 Claude 在自己的 session 裡開討論。只用 herdr 的畫面的話，不用裝 plugin。

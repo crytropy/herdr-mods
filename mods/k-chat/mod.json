@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Discussion",
+  "overlay": { "kind": "window", "width": 780, "height": 0.86 },
+  "palette": [
+    { "title": "討論／聊天（k-chat）", "command": "mod.open", "args": { "name": "k-chat" }, "words": "chat discussion k-chat 討論 聊天 圓桌" }
+  ]
+}
