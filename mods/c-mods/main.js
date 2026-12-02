@@ -171,7 +171,7 @@ export default class Mods extends View {
     const err = m.running && this.errs[m.name];
     const self = m.name === ME;
     const actions = [];
-    if (this.busy[m.name]) actions.push(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
+    if (this.busy[m.name]) actions.push(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900));
     else if (!self) {
       actions.push(this.toggle(t, m, cx));
       actions.push(this.deleting === m.name
@@ -200,7 +200,7 @@ export default class Mods extends View {
     const body = v_flex().px(26).pt(20).pb(22)
       .child(h_flex().gap(10).items_center()
         .child(div().flex_1().text_size(16).font_semibold().text_color(t.foreground).child("Mods"))
-        .when(this.loading, (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)))
+        .when(this.loading, (el) => el.child(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900)))
         .child(this.button(t, "reload", "重新整理", () => this.load(cx))))
       .when(Boolean(this.github), (el) => el.child(h_flex().pt(4).child(div().id("github").text_size(12.5).text_color(t.dim).cursor_pointer()
         .hover((s) => s.text_color(t.accent))
