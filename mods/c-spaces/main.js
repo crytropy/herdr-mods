@@ -102,6 +102,8 @@ export default class Spaces extends View {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    // Spaces whose worktrees are folded away (all but the one in use).
+    try { this.closed = new Set(JSON.parse(localStorage.getItem("spaces.folded") ?? "[]")); } catch { this.closed = new Set(); }
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Refresh only when the refs could have changed (see `due`).
@@ -322,11 +324,13 @@ export default class Spaces extends View {
     const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
     for (const r of list) {
       if (nested(r)) continue;
-      out.push({ ...r, tree: null });
+      const head = { ...r, tree: null, kids: 0 };
+      out.push(head);
       if (!r.g || r.g.linked || placed.has(r.g.repo)) continue;
       placed.add(r.g.repo);
       const kids = list.filter((k) => nested(k) && k.g.repo === r.g.repo);
-      kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));
+      head.kids = kids.length;
+      kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─", parent: r.w.id }));
     }
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
@@ -347,7 +351,26 @@ export default class Spaces extends View {
       }
       this.ordering.machines = [...moved];
     }
-    return out.filter(r => this.shown.has(r.w.id));
+    // A folded space's worktrees stay hidden, except those in use: the selected
+    // one, and any with an agent or a program (not a bare shell) running in it.
+    const used = new Set();
+    for (const r of out) {
+      if (!r.parent || !this.closed.has(r.parent)) continue;
+      const tabs = new Set((r.w.tabs ?? []).map((c) => c.id));
+      const busy = ps.some((p) => tabs.has(p.tab) && p.terminal
+        && (p.program?.agent || p.status === "working" || p.status === "blocked" || (p.program && !p.program.shell)));
+      if (r.w.active || busy) used.add(r.w.id);
+    }
+    // How many each folded space puts away, for its fold button.
+    for (const r of out) if (r.kids) r.hidden = out.filter(k => k.parent === r.w.id && !used.has(k.w.id)).length;
+    return out.filter(r => this.shown.has(r.w.id) && !(r.parent && this.closed.has(r.parent) && !used.has(r.w.id)));
+  }
+
+  fold(id) {
+    this.closed.has(id) ? this.closed.delete(id) : this.closed.add(id);
+    const ids = new Set(spaces().map((s) => s.id));
+    for (const k of this.closed) if (!ids.has(k)) this.closed.delete(k);
+    localStorage.setItem("spaces.folded", JSON.stringify([...this.closed]));
   }
 
   // The rows, under a header per machine once one isn't this computer.
@@ -462,7 +485,8 @@ export default class Spaces extends View {
       .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`\u2193${g.behind}`)));
   }
 
-  row({ w, i, g, tree }, t) {
+  row({ w, i, g, tree, kids, hidden }, t) {
+    const closed = this.closed.has(w.id);
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
@@ -522,7 +546,15 @@ export default class Spaces extends View {
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
-          .when((w.tabs ?? []).some(c => c.settled), el => el.child(div().size(7).flex_none().rounded(4).bg(t.done ?? t.accent))),
+          .when((w.tabs ?? []).some(c => c.settled), el => el.child(div().size(7).flex_none().rounded(4).bg(t.done ?? t.accent)))
+          // Fold or unfold its worktrees; folded, it says how many are put away.
+          .when(kids > 0, el => el.child(h_flex().id(`space-fold-${w.id}`).flex_none().gap(3).px(3).h(20).items_center().rounded(4)
+            .text_size(11).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+            .tooltip(closed ? "Show worktrees" : "Hide worktrees")
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+            .on_click((_e, cx) => { cx.stop_propagation(); this.fold(w.id); cx.notify(); })
+            .when(closed && hidden > 0, el => el.child(String(hidden)))
+            .child(svg(`mods/workspace-chrome/chevron-${closed ? "right" : "down"}.svg`).size(11)))),
       );
   }
 
