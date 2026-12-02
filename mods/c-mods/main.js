@@ -2,13 +2,19 @@
 // With props { footer: true } it is the sidebar footer (in place of workspace-chrome's):
 // Mods, Settings and Add machine. Opened as a dialog (mod.open) it lists the mods you
 // added (not Herdr's): running or stopped, errors; stop, start, delete, open the folder.
+// It also checks the repo (config.json) for newer copies of your mods: a dot on the Mods
+// row, 有更新 on the mod, and 更新 copies the repo's files over yours.
 // Stopping moves the folder to <appHome>/mods-disabled and hides its layout blocks.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { theme, run, props, closeOverlay, exec, appHome, readTextFile, layout, updates, notify, checking } from "herdr";
+import { theme, run, props, closeOverlay, exec, appHome, readTextFile, layout, updates, notify, checking, shared, setShared } from "herdr";
 
 const ME = "c-mods";
+// The mods with a newer copy in the repo, shared so the footer and the window agree.
+const KEY_UPDATES = "c-mods.updates";
+const CHECK_MS = 30 * 60 * 1000;
+const pending = () => (Array.isArray(shared(KEY_UPDATES)) ? shared(KEY_UPDATES) : []);
 const win = (p) => p.replace(/\//g, "\\");
 
 function find(node, id) {
@@ -56,6 +62,13 @@ async function script(args) {
   return JSON.parse(r.stdout);
 }
 
+// Fetches the repo and asks which of your mods differ from its default branch.
+async function checkUpdates() {
+  const repo = await repoPath();
+  if (!repo) return;
+  setShared(KEY_UPDATES, await script(["-Action", "check", "-Repo", win(repo)]));
+}
+
 // Errors `herdr-app status` reports, by mod name.
 async function errors(names) {
   const r = await exec("herdr-app", ["status"]).catch(() => null);
@@ -83,7 +96,8 @@ function footer() {
   const ready = div().size(6).rounded_full().bg(t.accent);
   return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).text_size(13)
     .when(collapsed, el => el.px(0).items_center())
-    .child(row("mods", "layers", "Mods", false, () => run("mod.open", { name: ME })))
+    .child(row("mods", "layers", "Mods", false, () => run("mod.open", { name: ME }))
+      .when(pending().length > 0, el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
     .child(row("settings", "settings", "Settings", false, () => run("app.settings"))
       .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
     .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
@@ -91,7 +105,13 @@ function footer() {
 
 export default class Mods extends View {
   init(_props, cx) {
-    if (props()?.footer) return;
+    if (props()?.footer) {
+      if (checking()) return;
+      const check = (cx) => cx.spawn(async () => { await checkUpdates().catch(() => null); });
+      cx.timer.every(CHECK_MS, check);
+      check(cx);
+      return;
+    }
     this.list = null;
     this.error = null;
     this.github = null;
@@ -107,6 +127,7 @@ export default class Mods extends View {
       cx.notify();
     });
     this.load(cx);
+    this.check(cx);
   }
 
   load(cx) {
@@ -121,6 +142,39 @@ export default class Mods extends View {
       }
       this.loading = false;
       cx.notify();
+    });
+  }
+
+  check(cx) {
+    this.checkingUpdates = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      await checkUpdates().catch(() => null);
+      this.checkingUpdates = false;
+      cx.notify();
+    });
+  }
+
+  // Updates these mods one after another, then checks again.
+  update(names, cx) {
+    for (const n of names) this.busy[n] = true;
+    this.deleting = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const repo = await repoPath();
+      const done = [];
+      for (const n of names) {
+        try {
+          await script(["-Action", "update", "-Name", n, "-Repo", win(repo ?? "")]);
+          done.push(n);
+        } catch (e) {
+          notify({ title: `${n} 沒有更新`, body: String(e?.message ?? e), level: "error" });
+        }
+        delete this.busy[n];
+      }
+      if (done.length) notify({ title: `已更新 ${done.join("、")}`, level: "success" });
+      this.load(cx);
+      this.check(cx);
     });
   }
 
@@ -171,12 +225,16 @@ export default class Mods extends View {
     const err = m.running && this.errs[m.name];
     const self = m.name === ME;
     const actions = [];
+    const newer = pending().includes(m.name);
     if (this.busy[m.name]) actions.push(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900));
-    else if (!self) {
-      actions.push(this.toggle(t, m, cx));
-      actions.push(this.deleting === m.name
-        ? this.button(t, `d-${m.name}`, "確定刪除？", () => this.act(m, "delete", cx), t.blocked)
-        : this.button(t, `d-${m.name}`, "刪除", () => { this.deleting = m.name; cx.notify(); }));
+    else {
+      if (newer) actions.push(this.button(t, `u-${m.name}`, "更新", () => this.update([m.name], cx), t.accent));
+      if (!self) {
+        actions.push(this.toggle(t, m, cx));
+        actions.push(this.deleting === m.name
+          ? this.button(t, `d-${m.name}`, "確定刪除？", () => this.act(m, "delete", cx), t.blocked)
+          : this.button(t, `d-${m.name}`, "刪除", () => { this.deleting = m.name; cx.notify(); }));
+      }
     }
     actions.push(this.button(t, `f-${m.name}`, "開啟路徑", () => exec("explorer", [win(m.path)]).catch(() => null)));
     // Stopping or deleting c-mods would take away the Mods row that opens this window.
@@ -185,6 +243,7 @@ export default class Mods extends View {
       .child(v_flex().flex_1().min_w(0).gap(3)
         .child(h_flex().gap(7).items_center()
           .child(div().text_size(14).text_color(m.running ? t.foreground : t.dim).child(m.name))
+          .when(newer, (el) => el.child(div().flex_none().px(6).rounded(5).border_1().border_color(t.accent).text_size(11).text_color(t.accent).child("有更新")))
           .when(Boolean(err), (el) => el.child(div().flex_none().px(6).rounded(5).border_1().border_color(t.blocked).text_size(11).text_color(t.blocked).child("錯誤"))))
         .when(Boolean(m.title), (el) => el.child(div().text_size(12.5).text_color(t.dim).child(m.title)))
         .when(Boolean(err), (el) => el.child(div().text_size(12).text_color(t.blocked).child(err))))
@@ -197,11 +256,13 @@ export default class Mods extends View {
     const list = this.list ?? [];
     const me = list.find((m) => m.name === ME);
     const others = list.filter((m) => m.name !== ME);
+    const newer = list.map((m) => m.name).filter((n) => pending().includes(n) && !this.busy[n]);
     const body = v_flex().px(26).pt(20).pb(22)
       .child(h_flex().gap(10).items_center()
         .child(div().flex_1().text_size(16).font_semibold().text_color(t.foreground).child("Mods"))
-        .when(this.loading, (el) => el.child(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900)))
-        .child(this.button(t, "reload", "重新整理", () => this.load(cx))))
+        .when(this.loading || this.checkingUpdates, (el) => el.child(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900)))
+        .when(newer.length > 1, (el) => el.child(this.button(t, "update-all", `全部更新（${newer.length}）`, () => this.update(newer, cx), t.accent)))
+        .child(this.button(t, "reload", "重新整理", () => { this.load(cx); this.check(cx); })))
       .when(Boolean(this.github), (el) => el.child(h_flex().pt(4).child(div().id("github").text_size(12.5).text_color(t.dim).cursor_pointer()
         .hover((s) => s.text_color(t.accent))
         .on_click(() => exec("explorer", [this.github]).catch(() => null))
