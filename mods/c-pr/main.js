@@ -336,9 +336,11 @@ export default class GhPrs extends View {
         .child(div().font_semibold().text_size(12.5).child("GitHub PR"))
         .child(div().flex_1())
         .child(div().text_size(11).text_color(t.dim).child(this.loading ? "更新中…" : `更新於 ${time}`))
-        .child(div().id("refresh").px(6).rounded(4).text_size(11).text_color(t.muted)
+        .child(div().id("refresh").p(4).rounded(4).text_color(t.muted).cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click((_e, cx) => this.refresh(cx)).child("重新整理")))
+          .tooltip("重新整理")
+          .on_click((_e, cx) => this.refresh(cx))
+          .child(this.loading ? svg(`${ICONS}/refresh.svg`).size(13).spin(900) : svg(`${ICONS}/refresh.svg`).size(13))))
       .when(Boolean(this.error), (el) => el.child(
         div().px(12).py(6).text_size(11).text_color(t.ansi1).child(this.error)))
       .child(v_flex().id("list").flex_1().overflow_y_scrollbar().pb(8)

@@ -90,7 +90,7 @@ function Use-OwnLayout {
 Use-OwnLayout
 
 New-Item -ItemType Directory -Force $target | Out-Null
-foreach ($file in 'main.js', 'link.js', 'mod.json', 'jsconfig.json', 'lock.svg', 'check.svg', 'x.svg', 'spinner.svg') {
+foreach ($file in 'main.js', 'link.js', 'mod.json', 'jsconfig.json', 'lock.svg', 'check.svg', 'x.svg', 'spinner.svg', 'refresh.svg') {
     Copy-Item -Force (Join-Path $PSScriptRoot $file) (Join-Path $target $file)
 }
 
@@ -102,7 +102,7 @@ $json = ConvertTo-Json $config
 Write-Host ''
 Write-Host '完成。' -ForegroundColor Green
 if ($scope) { Write-Host "搜尋範圍：$scope" } else { Write-Host '搜尋範圍：所有 repo' }
-Write-Host '面板會在 30 秒內更新，也可以按面板右上角的「重新整理」。'
+Write-Host '面板會在 30 秒內更新，也可以按面板右上角的重新整理圖示。'
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     Write-Host '找不到 gh。請先安裝 GitHub CLI 並執行 gh auth login。' -ForegroundColor Yellow
 }
