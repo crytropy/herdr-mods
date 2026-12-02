@@ -13,11 +13,13 @@ Write-Host ''
 
 $current = @()
 $font = $null
+$off = @()
 if (Test-Path $configPath) {
     try {
         $old = Get-Content -Raw -Encoding UTF8 $configPath | ConvertFrom-Json
         $current = @($old.repos)
         $font = $old.font
+        if ($old.off) { $off = @($old.off) }
     } catch { $current = @() }
 }
 
@@ -89,6 +91,9 @@ foreach ($file in 'main.js', 'link.js', 'mod.json', 'jsconfig.json', 'refresh.sv
 
 $config = @{ repos = $repos }
 if ($font) { $config.font = $font }
+# 開關關掉的 repo 照舊關著；全部都關了就全部打開。
+$keepOff = @($off | Where-Object { $repos -contains $_ })
+if ($keepOff.Count -gt 0 -and $keepOff.Count -lt $repos.Count) { $config.off = $keepOff }
 $json = ConvertTo-Json $config
 [IO.File]::WriteAllText($configPath, $json, (New-Object Text.UTF8Encoding $false))
 
