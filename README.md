@@ -211,6 +211,9 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - **使用中／停止**：停止會把 mod 資料夾搬到 `~/.config/herdr-app/mods-disabled/`，並把版面上用到它的區塊藏起來；切回使用中就搬回來、區塊再顯示。
 - **刪除**：按一次變成「確定刪除？」，再按一次才刪（Esc 取消）。停止中的也刪得掉。
 - **開啟路徑**：用檔案總管打開那個 mod 的資料夾。
+- 每個 mod 下面一行小字：**版號**和**更新時間**，例如 `0.1.0 · 更新於 2026-12-02 19:04`。repo 有別的版號時寫成 `0.1.0 → 0.2.0`。
+  - 版號讀 mod 的 `mod.json` 裡的 `version`，規則見[版號](#版號)。舊的 mod 沒有版號，按一次更新就有。
+  - 更新時間是按「更新」的時間，記在 mod 資料夾的 `.c-mods.json`。沒按過更新的，用資料夾裡最新那個檔案的修改時間。
 - c-mods 自己不能停止或刪除（Mods 那一排會不見）。
 - **更新提示**：herdr 開著時，每 30 分鐘去 GitHub 看一次這個 repo（`git fetch`，只看不改）。你裝的 mod 有比較新的版本時，Mods 那一排會亮一個點，視窗裡那個 mod 標 **有更新**。
   - 按 **更新**，把 repo 預設分支（`origin/main`）上那個 mod 的檔案複製過來。`config.json` 等你自己的設定不動，`install.ps1` 不複製。停止中的 mod 也能更新。
@@ -291,6 +294,22 @@ Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\herdr-cl
 ```
 
 再刪掉 `clip-owner-fix.ps1`。
+
+## 版號
+
+每個 mod 有自己的版號，寫在 `mods/<名稱>/mod.json` 的 `version`，照[語意化版本 2.0.0（SemVer）](https://semver.org/lang/zh-TW/)：
+
+- 格式是 `MAJOR.MINOR.PATCH`，`mod.json` 裡不加 `v`，例如 `"0.1.0"`。預發布用 `-alpha.N`、`-beta.N`、`-rc.N`，例如 `"1.0.0-beta.1"`。
+- 改 mod 時，在同一個 PR 裡升版：
+
+  | 改了什麼 | 升哪一位 | 例子 |
+  |---|---|---|
+  | 不相容的改變：`config.json` 結構改了、指令或面板名稱改了 | `MAJOR` | `1.2.3` → `2.0.0` |
+  | 加功能：新指令、新的可選設定 | `MINOR` | `1.2.3` → `1.3.0` |
+  | 修 bug、調整訊息或效能 | `PATCH` | `1.2.3` → `1.2.4` |
+
+- `0.x.y` 是開發初期，介面還會變。穩定後才發 `1.0.0`。
+- 合併進 `main` 後，替升了版的 mod 打 tag：`<名稱>/v<版號>`，例如 `c-mods/v0.2.0`，再 push 到 GitHub。不開 GitHub Release。
 
 ## 安裝
 

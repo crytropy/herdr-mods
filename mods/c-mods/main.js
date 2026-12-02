@@ -4,6 +4,7 @@
 // added (not Herdr's): running or stopped, errors; stop, start, delete, open the folder.
 // It also checks the repo (config.json) for newer copies of your mods: a dot on the Mods
 // row, 有更新 on the mod, and 更新 copies the repo's files over yours.
+// Each mod shows its version (mod.json's "version", SemVer) and when it was last updated.
 // Stopping moves the folder to <appHome>/mods-disabled and hides its layout blocks.
 
 import { View, div, svg } from "gpui-kit";
@@ -11,10 +12,13 @@ import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { theme, run, props, closeOverlay, exec, appHome, readTextFile, layout, updates, notify, checking, shared, setShared } from "herdr";
 
 const ME = "c-mods";
-// The mods with a newer copy in the repo, shared so the footer and the window agree.
+// The mods with a newer copy in the repo, shared so the footer and the window agree:
+// [{ name, from, to }], from and to being your version and the repo's.
 const KEY_UPDATES = "c-mods.updates";
 const CHECK_MS = 30 * 60 * 1000;
-const pending = () => (Array.isArray(shared(KEY_UPDATES)) ? shared(KEY_UPDATES) : []);
+// An older c-mods shared bare names; they still count.
+const pending = () => (Array.isArray(shared(KEY_UPDATES)) ? shared(KEY_UPDATES) : []).map((u) => (typeof u === "string" ? { name: u } : u));
+const newerOf = (name) => pending().find((u) => u.name === name);
 const win = (p) => p.replace(/\//g, "\\");
 
 function find(node, id) {
@@ -225,7 +229,10 @@ export default class Mods extends View {
     const err = m.running && this.errs[m.name];
     const self = m.name === ME;
     const actions = [];
-    const newer = pending().includes(m.name);
+    const newer = newerOf(m.name);
+    // 0.1.0 · 更新於 2026-12-02 19:04, or 0.1.0 → 0.2.0 when the repo has another version.
+    const version = newer?.to && newer.to !== m.version ? `${m.version ?? "沒有版號"} → ${newer.to}` : m.version;
+    const meta = [version, m.updated && `更新於 ${m.updated}`].filter(Boolean).join(" · ");
     if (this.busy[m.name]) actions.push(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900));
     else {
       if (newer) actions.push(this.button(t, `u-${m.name}`, "更新", () => this.update([m.name], cx), t.accent));
@@ -243,9 +250,10 @@ export default class Mods extends View {
       .child(v_flex().flex_1().min_w(0).gap(3)
         .child(h_flex().gap(7).items_center()
           .child(div().text_size(14).text_color(m.running ? t.foreground : t.dim).child(m.name))
-          .when(newer, (el) => el.child(div().flex_none().px(6).rounded(5).border_1().border_color(t.accent).text_size(11).text_color(t.accent).child("有更新")))
+          .when(Boolean(newer), (el) => el.child(div().flex_none().px(6).rounded(5).border_1().border_color(t.accent).text_size(11).text_color(t.accent).child("有更新")))
           .when(Boolean(err), (el) => el.child(div().flex_none().px(6).rounded(5).border_1().border_color(t.blocked).text_size(11).text_color(t.blocked).child("錯誤"))))
         .when(Boolean(m.title), (el) => el.child(div().text_size(12.5).text_color(t.dim).child(m.title)))
+        .when(Boolean(meta), (el) => el.child(div().text_size(12).text_color(t.dim).child(meta)))
         .when(Boolean(err), (el) => el.child(div().text_size(12).text_color(t.blocked).child(err))))
       .child(h_flex().flex_none().gap(6).items_center().children(actions));
   }
@@ -256,7 +264,7 @@ export default class Mods extends View {
     const list = this.list ?? [];
     const me = list.find((m) => m.name === ME);
     const others = list.filter((m) => m.name !== ME);
-    const newer = list.map((m) => m.name).filter((n) => pending().includes(n) && !this.busy[n]);
+    const newer = list.map((m) => m.name).filter((n) => newerOf(n) && !this.busy[n]);
     const body = v_flex().px(26).pt(20).pb(22)
       .child(h_flex().gap(10).items_center()
         .child(div().flex_1().text_size(16).font_semibold().text_color(t.foreground).child("Mods"))

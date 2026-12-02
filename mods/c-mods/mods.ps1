@@ -1,10 +1,12 @@
 # c-mods helper. Prints JSON for the mod manager window.
-#   -Action list   : the mods you added (not Herdr's), running or stopped
+#   -Action list   : the mods you added (not Herdr's), running or stopped, with version and update time
 #   -Action stop   : move <AppHome>\mods\<Name> to <AppHome>\mods-disabled\<Name>
 #   -Action start  : move it back
 #   -Action delete : remove it, from either place
-#   -Action check  : fetch -Repo, list your mods whose files differ from the repo's default branch
-#   -Action update : copy that branch's mods\<Name> over yours; install.ps1 stays out, config.json stays
+#   -Action check  : fetch -Repo, list your mods whose files differ from the repo's default branch,
+#                    each with your version (from) and the repo's (to)
+#   -Action update : copy that branch's mods\<Name> over yours; install.ps1 stays out, config.json stays;
+#                    .c-mods.json in the mod's folder records when
 param(
     [string]$Action = 'list',
     [string]$AppHome,
@@ -28,6 +30,22 @@ function Test-Shipped($n) { $null -ne $shipped -and $null -ne $shipped.PSObject.
 # Where your copy of a mod is, running or stopped.
 function Get-ModDir($n) {
     foreach ($p in (Join-Path $on $n), (Join-Path $off $n)) { if (Test-Path $p) { return $p } }
+    return $null
+}
+
+# The version in a mod's mod.json, e.g. 0.1.0 (SemVer, no v).
+function Get-Version($meta) { if ($meta -and $meta.version) { return [string]$meta.version } return $null }
+
+# When a mod was last updated: -Action update writes .c-mods.json; a copy made otherwise goes by its newest file.
+function Get-Updated($dir) {
+    $stamp = Read-Json (Join-Path $dir '.c-mods.json')
+    $t = $null
+    if ($stamp -and $stamp.updated) { try { $t = [DateTimeOffset]::Parse([string]$stamp.updated).LocalDateTime } catch {} }
+    if (-not $t) {
+        $newest = Get-ChildItem -Recurse -File $dir | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($newest) { $t = $newest.LastWriteTime }
+    }
+    if ($t) { return $t.ToString('yyyy-MM-dd HH:mm') }
     return $null
 }
 
@@ -72,10 +90,18 @@ if ($Action -eq 'check') {
         if (-not $dir) { continue }
         foreach ($f in $files[$n]) {
             $mine = Join-Path $dir $f[0]
-            if (-not (Test-Path $mine) -or (Get-BlobId $mine) -ne $f[1]) { $n; break }
+            if (-not (Test-Path $mine) -or (Get-BlobId $mine) -ne $f[1]) {
+                $theirs = try { (git -C $Repo show "${ref}:mods/$n/mod.json") -join "`n" | ConvertFrom-Json } catch { $null }
+                [pscustomobject]@{
+                    name = $n
+                    from = Get-Version (Read-Json (Join-Path $dir 'mod.json'))
+                    to   = Get-Version $theirs
+                }
+                break
+            }
         }
     }
-    ConvertTo-Json -Compress -InputObject @($out | Sort-Object)
+    ConvertTo-Json -Compress -InputObject @($out | Sort-Object name)
     return
 }
 
@@ -103,6 +129,8 @@ if ($Action -eq 'update') {
     } finally {
         Remove-Item -Recurse -Force $tmp
     }
+    $stamp = ConvertTo-Json -Compress -InputObject @{ updated = [DateTimeOffset]::Now.ToString('o') }
+    [IO.File]::WriteAllText((Join-Path $dir '.c-mods.json'), $stamp, (New-Object Text.UTF8Encoding $false))
     '{"ok":true}'
     return
 }
@@ -138,6 +166,8 @@ $out = foreach ($dir in @(@{ path = $on; running = $true }, @{ path = $off; runn
         [pscustomobject]@{
             name    = $d.Name
             title   = if ($meta -and $meta.title) { [string]$meta.title } else { $null }
+            version = Get-Version $meta
+            updated = Get-Updated $d.FullName
             running = $dir.running
             path    = $d.FullName
         }
