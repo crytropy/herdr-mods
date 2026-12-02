@@ -1,5 +1,5 @@
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
+import { v_flex, h_flex, TextView, InputState, Input, Switch } from "gpui-base";
 import { exec, theme, window, checking, appHome, readTextFile, writeTextFile, props, openOverlay, closeOverlay } from "herdr";
 
 const EVERY_MS = 30 * 1000;
@@ -32,7 +32,7 @@ function light(hex) {
 
 async function config() {
   const text = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
-  if (!text) return { repos: [], font: null };
+  if (!text) return { all: [], repos: [], font: null };
   let c;
   try {
     c = JSON.parse(text.replace(/^﻿/, "")) ?? {};
@@ -40,8 +40,13 @@ async function config() {
     throw new Error(`${CONFIG} 不是正確的 JSON`);
   }
   const list = Array.isArray(c.repos) ? c.repos : [];
+  const all = list.map((r) => String(r ?? "").trim()).filter((r) => REPO.test(r)).slice(0, SLOTS);
+  // off：開關關掉的 repo。還留在設定裡，但面板不追蹤。
+  const off = new Set(Array.isArray(c.off) ? c.off.map((r) => String(r ?? "").trim()) : []);
   return {
-    repos: list.map((r) => String(r ?? "").trim()).filter((r) => REPO.test(r)).slice(0, SLOTS),
+    all,
+    repos: all.filter((r) => !off.has(r)),
+    off,
     font: String(c.font ?? "").trim() || null,
   };
 }
@@ -188,6 +193,7 @@ export default class GhIssues extends View {
       this.raw = null;
       this.saving = false;
       this.fields = Array.from({ length: SLOTS }, () => InputState.new({ placeholder: "owner/name" }));
+      this.on = Array.from({ length: SLOTS }, () => true);
       for (const f of this.fields) f.on("submit", (_e, cx) => this.store(cx));
       if (!checking()) this.fill(cx);
       return;
@@ -239,7 +245,8 @@ export default class GhIssues extends View {
         if (!this.repo) {
           this.issues = [];
           this.total = 0;
-          throw new Error(`還沒設定 repo。請執行 install.ps1，或編輯 ${CONFIG}。`);
+          throw new Error(c.all.length > 0 ? "repo 的開關都關了。按右上角的齒輪打開一個。"
+            : `還沒設定 repo。請執行 install.ps1，或編輯 ${CONFIG}。`);
         }
         const repo = this.repo;
         const [owner, name] = repo.split("/");
@@ -306,7 +313,10 @@ export default class GhIssues extends View {
         this.raw = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
         const c = await config();
         this.font = c.font;
-        c.repos.forEach((repo, i) => this.fields[i].set_value(repo));
+        c.all.forEach((repo, i) => {
+          this.fields[i].set_value(repo);
+          this.on[i] = !c.off.has(repo);
+        });
       } catch (e) {
         this.error = String(e?.message ?? e);
       }
@@ -315,13 +325,17 @@ export default class GhIssues extends View {
     });
   }
 
-  // 只換 repos，config.json 裡其他設定（font）照舊。
+  // 只換 repos 和 off，config.json 裡其他設定（font）照舊。
   store(cx) {
     if (this.saving) return;
-    const typed = this.fields.map((f) => f.value().trim()).filter(Boolean);
-    const bad = typed.find((r) => !REPO.test(r));
-    const repos = [...new Set(typed)];
-    this.error = bad ? `格式不對：${bad}。要像 owner/name。` : repos.length === 0 ? "至少要一個 repo。" : null;
+    const slots = this.fields.map((f, i) => ({ repo: f.value().trim(), on: this.on[i] })).filter((s) => s.repo);
+    const bad = slots.find((s) => !REPO.test(s.repo))?.repo;
+    const repos = [...new Set(slots.map((s) => s.repo))];
+    // 同一個 repo 填兩格：有一格開著就算開。
+    const off = repos.filter((r) => !slots.some((s) => s.repo === r && s.on));
+    this.error = bad ? `格式不對：${bad}。要像 owner/name。`
+      : repos.length === 0 ? "至少要一個 repo。"
+      : off.length === repos.length ? "至少要開一個 repo。" : null;
     if (this.error) return cx.notify();
     this.saving = true;
     cx.notify();
@@ -330,7 +344,10 @@ export default class GhIssues extends View {
         let c = {};
         try { c = JSON.parse((this.raw ?? "{}").replace(/^﻿/, "")); } catch { }
         if (!c || typeof c !== "object" || Array.isArray(c)) c = {};
-        await writeTextFile(`${appHome()}/${CONFIG}`, JSON.stringify({ ...c, repos }, null, 2), this.raw);
+        const next = { ...c, repos };
+        if (off.length > 0) next.off = off;
+        else delete next.off;
+        await writeTextFile(`${appHome()}/${CONFIG}`, JSON.stringify(next, null, 2), this.raw);
         closeOverlay(props()?.overlay);
       } catch (e) {
         this.error = `存不進去：${String(e?.message ?? e)}`;
@@ -561,14 +578,30 @@ export default class GhIssues extends View {
         .child(this.button("close", "關閉", true, close, t)));
   }
 
+  // 改 repo 框裡每一格前面的開關。
+  toggle(i, t) {
+    const on = this.on[i];
+    return Switch.new(`on-${i}`).checked(on).relative().flex_none().w(30).h(18).rounded(9).cursor_pointer()
+      .bg(on ? t.accent : t.border)
+      .on_change((checked, cx) => {
+        this.on[i] = checked;
+        this.error = null;
+        cx.notify();
+      })
+      .child(div().absolute().top(2).when(on, (k) => k.right(2)).when(!on, (k) => k.left(2))
+        .w(14).h(14).rounded(7).bg("#ffffff"));
+  }
+
   editor(t) {
     const close = () => closeOverlay(props()?.overlay);
     return v_flex().id("editor").size_full().p(16).gap(8).bg(t.popover).text_color(t.foreground).text_size(13)
       .when(this.font, (el) => el.font_family(this.font))
       .child(div().text_size(15).font_semibold().child("要追蹤的 repo"))
-      .child(div().text_size(11.5).text_color(t.muted).child(`最多 ${SLOTS} 個，格式 owner/name。清空一格就是拿掉。`))
-      .children(this.fields.map((f) => Input.new(f).h(30).px(10).rounded(6).border(1).border_color(t.border)
-        .bg(t.background).text_size(12.5).text_color(t.foreground)))
+      .child(div().text_size(11.5).text_color(t.muted).child(`最多 ${SLOTS} 個，格式 owner/name。開關關掉就先不追蹤，清空一格就是拿掉。`))
+      .children(this.fields.map((f, i) => h_flex().items_center().gap(8)
+        .child(this.toggle(i, t))
+        .child(Input.new(f).flex_1().min_w(0).h(30).px(10).rounded(6).border(1).border_color(t.border)
+          .bg(t.background).text_size(12.5).text_color(this.on[i] ? t.foreground : t.dim))))
       .child(div().flex_1().min_h(0).text_size(11.5).text_color(t.ansi1).child(this.error ?? ""))
       .child(h_flex().justify_end().gap(8)
         .child(this.button("cancel", "取消", true, close, t))
