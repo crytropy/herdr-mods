@@ -27,7 +27,7 @@
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
 | [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
-| [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。 |
+| [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
 | [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
 安裝方式在最下面的[安裝](#安裝)。
@@ -212,6 +212,11 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - **刪除**：按一次變成「確定刪除？」，再按一次才刪（Esc 取消）。停止中的也刪得掉。
 - **開啟路徑**：用檔案總管打開那個 mod 的資料夾。
 - c-mods 自己不能停止或刪除（Mods 那一排會不見）。
+- **更新提示**：herdr 開著時，每 30 分鐘去 GitHub 看一次這個 repo（`git fetch`，只看不改）。你裝的 mod 有比較新的版本時，Mods 那一排會亮一個點，視窗裡那個 mod 標 **有更新**。
+  - 按 **更新**，把 repo 預設分支（`origin/main`）上那個 mod 的檔案複製過來。`config.json` 等你自己的設定不動，`install.ps1` 不複製。停止中的 mod 也能更新。
+  - 有兩個以上要更新時，最上面多一顆 **全部更新**。
+  - 「重新整理」也會順便再看一次。
+  - 只看你裝過的 mod。repo 新增的 mod 不會自己裝進來，要裝還是跑 `install.ps1`。
 
 左下角那塊本來是 herdr 內建的 `workspace-chrome`，c-mods 換掉它，Settings、Add machine 照舊。
 
