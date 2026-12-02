@@ -6,6 +6,8 @@ import {
 } from "herdr";
 
 const EVERY_MS = 30 * 1000;
+// 有 PR 的 CI 在跑時，改成這麼久更新一次，讓 % 跟得上。
+const RUNNING_MS = 10 * 1000;
 const CONFIG = "mods/c-pr/config.json";
 // 跳框合併成功後寫進 shared，面板看到就把那個 PR 拿掉並重新整理。
 const KEY_MERGED = "c-pr.merged";
@@ -30,7 +32,9 @@ const FRAGMENT = `fragment P on PullRequest {
   mergeQueueEntry { position state }
   autoMergeRequest { enabledAt }
   repository { name }
-  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+  commits(last: 1) { nodes { commit { statusCheckRollup { state
+    contexts(first: 1) { checkRunCountsByState { state count } statusContextCountsByState { state count } }
+  } } } }
 }`;
 
 const QUERY = `query($mine: String!) {
@@ -55,11 +59,37 @@ const DETAIL = `query($owner: String!, $name: String!, $number: Int!) {
 ${FRAGMENT}`;
 
 // 狀態是 [文字, 顏色, 圖示]；圖示 ok 打勾、bad 打叉、run 轉圈、lock 鎖頭。
+// 還沒跑完的 check 狀態；其他狀態都算跑完了。
+const UNFINISHED = new Set(["QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "EXPECTED"]);
+
+// CI 跑到幾 %：跑完的 check 數 / 全部 check 數。拿不到數字就回 null。
+function percent(rollup) {
+  const c = rollup?.contexts;
+  const all = [...(c?.checkRunCountsByState ?? []), ...(c?.statusContextCountsByState ?? [])];
+  const total = all.reduce((n, x) => n + x.count, 0);
+  if (!total) return null;
+  const done = all.reduce((n, x) => n + (UNFINISHED.has(x.state) ? 0 : x.count), 0);
+  return Math.floor((done / total) * 100);
+}
+
+function rollupOf(pr) {
+  return pr.commits?.nodes?.[0]?.commit?.statusCheckRollup;
+}
+
+function running(pr) {
+  const s = rollupOf(pr)?.state;
+  return s === "PENDING" || s === "EXPECTED";
+}
+
 function ci(pr, t) {
-  const s = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state;
+  const rollup = rollupOf(pr);
+  const s = rollup?.state;
   if (s === "SUCCESS") return ["CI", t.ansi2, "ok"];
   if (s === "FAILURE" || s === "ERROR") return ["CI", t.ansi1, "bad"];
-  if (s === "PENDING" || s === "EXPECTED") return ["CI", t.ansi3, "run"];
+  if (s === "PENDING" || s === "EXPECTED") {
+    const p = percent(rollup);
+    return [p === null ? "CI" : `CI ${p}%`, t.ansi3, "run"];
+  }
   return ["無 CI", t.dim];
 }
 
@@ -146,8 +176,12 @@ export default class GhPrs extends View {
     this.loading = false;
     this.updated = null;
     if (checking()) return;
-    cx.timer.every(EVERY_MS, (cx) => {
+    this.tried = 0;
+    // 每 10 秒看一次：有 CI 在跑就問 GitHub，沒有就等滿 30 秒才問。
+    cx.timer.every(RUNNING_MS, (cx) => {
       if (window()?.visible === false) return;
+      const wait = this.mine.some(running) ? RUNNING_MS : EVERY_MS;
+      if (Date.now() - this.tried < wait - 1000) return;
       this.refresh(cx);
     });
     this.refresh(cx);
@@ -156,6 +190,7 @@ export default class GhPrs extends View {
   refresh(cx) {
     if (this.loading) return;
     this.loading = true;
+    this.tried = Date.now();
     cx.notify();
     cx.spawn(async (cx) => {
       try {
