@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
 import { exec, theme, window, checking, appHome, readTextFile, writeTextFile, props, openOverlay, closeOverlay } from "herdr";
 
@@ -364,6 +364,16 @@ export default class GhIssues extends View {
       .child(label);
   }
 
+  // 標題列的小圖示按鈕。圖示檔和 main.js 放在一起。
+  icon(name, tip, onClick, t, spinning = false) {
+    const mark = svg(`mods/c-issue/${name}.svg`).size(13);
+    return div().id(name).p(4).rounded(4).text_color(t.muted).cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(tip)
+      .on_click((_e, cx) => onClick(cx))
+      .child(spinning ? mark.spin(900) : mark);
+  }
+
   tabs(t) {
     return h_flex().px(8).py(6).gap(4).border_b(1).border_color(t.border)
       .children(this.repos.map((repo) => {
@@ -581,9 +591,8 @@ export default class GhIssues extends View {
         .child(div().font_semibold().text_size(12.5).child("GitHub Issue"))
         .child(div().flex_1())
         .child(div().text_size(11).text_color(t.dim).child(this.loading ? "更新中…" : `更新於 ${time}`))
-        .child(div().id("refresh").px(6).rounded(4).text_size(11).text_color(t.muted)
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click((_e, cx) => this.refresh(cx)).child("重新整理")))
+        .child(this.icon("refresh", "重新整理", (cx) => this.refresh(cx), t, this.loading))
+        .child(this.icon("settings", "改要追蹤的 repo", () => openOverlay({ mod: "c-issue", kind: "dialog", width: 440, height: 270 }), t)))
       .when(this.repos.length > 0, (el) => el.child(this.tabs(t)))
       .when(Boolean(this.error), (el) => el.child(
         div().px(12).py(6).text_size(11).text_color(t.ansi1).child(this.error)))

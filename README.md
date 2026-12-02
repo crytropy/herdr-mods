@@ -59,7 +59,7 @@
 
 右側面板，顯示指定 repo 的 open issue，每 30 秒更新：
 
-- 最多三個 repo，用面板頂部的分頁切換。要換 repo，從指令面板找「GitHub Issue：改要追蹤的 repo」。
+- 最多三個 repo，用面板頂部的分頁切換。要換 repo，按標題列右邊的齒輪。齒輪左邊的圖示是重新整理。
 - 最新建立的 issue 排在最上面。
 - 每列只顯示編號和標題。點一下跳出一個框，顯示內文和留言（最多 30 則）；框裡有「在瀏覽器開啟」，按 Esc 關掉。
 - 在終端機裡 Ctrl+點一個 GitHub issue 網址（`…/issues/3`），也會跳出同一個框，不開瀏覽器。不在面板清單裡的 repo 也點得開。
@@ -313,13 +313,13 @@ powershell -ExecutionPolicy Bypass -File mods\c-issue\install.ps1
 
 安裝程式會問三個 repo，格式是 `owner/name`，例如 `cli/cli`。不滿三個就直接按 Enter 略過。
 
-要換 repo，從指令面板（`Ctrl+Shift+P`）找「GitHub Issue：改要追蹤的 repo」，或跑 `herdr-app do mod.open --name c-issue`。會跳出一個框，三格各填一個 `owner/name`，清空一格就是拿掉，按「儲存」或 Enter。面板 30 秒內會更新。再跑一次 `install.ps1` 也可以換，但它不能把 repo 變少。
+要換 repo，按面板標題列右邊的齒輪。也可以從指令面板找「GitHub Issue：改要追蹤的 repo」，或跑 `herdr-app do mod.open --name c-issue`。會跳出一個框，三格各填一個 `owner/name`，清空一格就是拿掉，按「儲存」或 Enter。面板 30 秒內會更新。再跑一次 `install.ps1` 也可以換，但它不能把 repo 變少。
 
 和 c-pr 一樣，安裝時 herdr 要開著，面板會放在 `c-main` 版面裡。
 
 **手動安裝：**
 
-1. 把 `mods/c-issue/` 裡的 `main.js`、`link.js`、`mod.json`、`jsconfig.json` 複製到 `~/.config/herdr-app/mods/c-issue/`。
+1. 把 `mods/c-issue/` 裡的 `main.js`、`link.js`、`mod.json`、`jsconfig.json`、`refresh.svg`、`settings.svg` 複製到 `~/.config/herdr-app/mods/c-issue/`。
 2. 在同一個資料夾建 `config.json`：
 
    ```json
