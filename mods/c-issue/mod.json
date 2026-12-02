@@ -3,7 +3,9 @@
   "size": 360,
   "title": "GitHub Issue",
   "link_handlers": [{ "kind": "url", "pattern": "^https://github\\.com/[^/]+/[^/]+/issues/\\d+/?([?#].*)?$" }],
+  "overlay": { "kind": "dialog", "width": 440, "height": 270 },
   "palette": [
-    { "title": "GitHub Issue 面板", "command": "pane.split", "args": { "direction": "right", "mod": "c-issue" }, "words": "github issue repo" }
+    { "title": "GitHub Issue 面板", "command": "pane.split", "args": { "direction": "right", "mod": "c-issue" }, "words": "github issue repo" },
+    { "title": "GitHub Issue：改要追蹤的 repo", "command": "mod.open", "args": { "name": "c-issue" }, "words": "github issue repo 設定 追蹤 更換 改" }
   ]
 }

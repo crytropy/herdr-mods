@@ -1,6 +1,6 @@
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, TextView } from "gpui-base";
-import { exec, theme, window, checking, appHome, readTextFile, props, openOverlay, closeOverlay } from "herdr";
+import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
+import { exec, theme, window, checking, appHome, readTextFile, writeTextFile, props, openOverlay, closeOverlay } from "herdr";
 
 const EVERY_MS = 30 * 1000;
 const CONFIG = "mods/c-issue/config.json";
@@ -17,6 +17,8 @@ const INDENT = 14;
 const SHADES = ["#5C0A12", "#8A121C", "#B81D24", "#DC2626", "#EF4444", "#F87171", "#FCA5A5", "#FECACA", "#FCD0D0", "#F9D9D9"];
 const MARK_MAX = SHADES.length;
 const DRAG = 4;
+const SLOTS = 3;
+const REPO = /^[^/\s]+\/[^/\s]+$/;
 
 function rgb(hex) {
   const h = String(hex ?? "").replace("#", "");
@@ -39,7 +41,7 @@ async function config() {
   }
   const list = Array.isArray(c.repos) ? c.repos : [];
   return {
-    repos: list.map((r) => String(r ?? "").trim()).filter((r) => /^[^/\s]+\/[^/\s]+$/.test(r)).slice(0, 3),
+    repos: list.map((r) => String(r ?? "").trim()).filter((r) => REPO.test(r)).slice(0, SLOTS),
     font: String(c.font ?? "").trim() || null,
   };
 }
@@ -177,7 +179,19 @@ function openUrl(url) {
 export default class GhIssues extends View {
   init(_props, cx) {
     // 同一個 mod 有兩種樣子：平常是面板；被自己用跳框打開時（props 帶著一張票），只顯示那張票。
+    // 第三種：從指令面板用 mod.open 打開（有 overlay、沒有票），是改 repo 的框。
     this.view = props()?.issue ?? null;
+    this.edit = !this.view && Boolean(props()?.overlay);
+    if (this.edit) {
+      this.error = null;
+      this.font = null;
+      this.raw = null;
+      this.saving = false;
+      this.fields = Array.from({ length: SLOTS }, () => InputState.new({ placeholder: "owner/name" }));
+      for (const f of this.fields) f.on("submit", (_e, cx) => this.store(cx));
+      if (!checking()) this.fill(cx);
+      return;
+    }
     if (this.view) {
       this.detail = null;
       this.error = null;
@@ -283,6 +297,46 @@ export default class GhIssues extends View {
         this.error = String(e?.message ?? e);
       }
       cx.notify();
+    });
+  }
+
+  fill(cx) {
+    cx.spawn(async (cx) => {
+      try {
+        this.raw = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
+        const c = await config();
+        this.font = c.font;
+        c.repos.forEach((repo, i) => this.fields[i].set_value(repo));
+      } catch (e) {
+        this.error = String(e?.message ?? e);
+      }
+      this.fields[0].focus();
+      cx.notify();
+    });
+  }
+
+  // 只換 repos，config.json 裡其他設定（font）照舊。
+  store(cx) {
+    if (this.saving) return;
+    const typed = this.fields.map((f) => f.value().trim()).filter(Boolean);
+    const bad = typed.find((r) => !REPO.test(r));
+    const repos = [...new Set(typed)];
+    this.error = bad ? `格式不對：${bad}。要像 owner/name。` : repos.length === 0 ? "至少要一個 repo。" : null;
+    if (this.error) return cx.notify();
+    this.saving = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        let c = {};
+        try { c = JSON.parse((this.raw ?? "{}").replace(/^﻿/, "")); } catch { }
+        if (!c || typeof c !== "object" || Array.isArray(c)) c = {};
+        await writeTextFile(`${appHome()}/${CONFIG}`, JSON.stringify({ ...c, repos }, null, 2), this.raw);
+        closeOverlay(props()?.overlay);
+      } catch (e) {
+        this.error = `存不進去：${String(e?.message ?? e)}`;
+        this.saving = false;
+        cx.notify();
+      }
     });
   }
 
@@ -497,8 +551,23 @@ export default class GhIssues extends View {
         .child(this.button("close", "關閉", true, close, t)));
   }
 
+  editor(t) {
+    const close = () => closeOverlay(props()?.overlay);
+    return v_flex().id("editor").size_full().p(16).gap(8).bg(t.popover).text_color(t.foreground).text_size(13)
+      .when(this.font, (el) => el.font_family(this.font))
+      .child(div().text_size(15).font_semibold().child("要追蹤的 repo"))
+      .child(div().text_size(11.5).text_color(t.muted).child(`最多 ${SLOTS} 個，格式 owner/name。清空一格就是拿掉。`))
+      .children(this.fields.map((f) => Input.new(f).h(30).px(10).rounded(6).border(1).border_color(t.border)
+        .bg(t.background).text_size(12.5).text_color(t.foreground)))
+      .child(div().flex_1().min_h(0).text_size(11.5).text_color(t.ansi1).child(this.error ?? ""))
+      .child(h_flex().justify_end().gap(8)
+        .child(this.button("cancel", "取消", true, close, t))
+        .child(this.button("save", this.saving ? "儲存中…" : "儲存", !this.saving, (cx) => this.store(cx), t)));
+  }
+
   render(cx) {
     const t = theme();
+    if (this.edit) return this.editor(t);
     if (this.view) return this.card(t);
     const time = this.updated ? this.updated.toTimeString().slice(0, 5) : "—";
     const empty = !this.loading && !this.error && this.issues.length === 0;
