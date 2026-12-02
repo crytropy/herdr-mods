@@ -160,7 +160,10 @@ export default class Mods extends View {
   }
 
   // Updates these mods one after another, then checks again.
+  // Handlers pass their own cx: a cx kept from render is dead by the time the click comes.
   update(names, cx) {
+    // c-mods goes last: copying its own files reloads it and ends this loop.
+    names = [...names.filter((n) => n !== ME), ...names.filter((n) => n === ME)];
     for (const n of names) this.busy[n] = true;
     this.deleting = null;
     cx.notify();
@@ -213,19 +216,19 @@ export default class Mods extends View {
   }
 
   // 使用中 | 停止: the lit half is where the mod is now; click the other half to switch.
-  toggle(t, m, cx) {
+  toggle(t, m) {
     const half = (id, label, lit, onClick) => div().id(id).px(10).py(4).text_size(12.5).cursor_pointer()
       .bg(lit ? t.selected : t.raised).text_color(lit ? t.foreground : t.dim)
       .when(!lit, (el) => el.hover((s) => s.bg(t.hover)).on_click(onClick))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .child(label);
     return h_flex().flex_none().rounded(7).border_1().border_color(t.border).overflow_hidden()
-      .child(half(`on-${m.name}`, "使用中", m.running, () => this.act(m, "start", cx)))
+      .child(half(`on-${m.name}`, "使用中", m.running, (_e, cx) => this.act(m, "start", cx)))
       .child(div().w(1).h_full().bg(t.border))
-      .child(half(`off-${m.name}`, "停止", !m.running, () => this.act(m, "stop", cx)));
+      .child(half(`off-${m.name}`, "停止", !m.running, (_e, cx) => this.act(m, "stop", cx)));
   }
 
-  row(t, m, cx) {
+  row(t, m) {
     const err = m.running && this.errs[m.name];
     const self = m.name === ME;
     const actions = [];
@@ -235,12 +238,12 @@ export default class Mods extends View {
     const meta = [version, m.updated && `更新於 ${m.updated}`].filter(Boolean).join(" · ");
     if (this.busy[m.name]) actions.push(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900));
     else {
-      if (newer) actions.push(this.button(t, `u-${m.name}`, "更新", () => this.update([m.name], cx), t.accent));
+      if (newer) actions.push(this.button(t, `u-${m.name}`, "更新", (_e, cx) => this.update([m.name], cx), t.accent));
       if (!self) {
-        actions.push(this.toggle(t, m, cx));
+        actions.push(this.toggle(t, m));
         actions.push(this.deleting === m.name
-          ? this.button(t, `d-${m.name}`, "確定刪除？", () => this.act(m, "delete", cx), t.blocked)
-          : this.button(t, `d-${m.name}`, "刪除", () => { this.deleting = m.name; cx.notify(); }));
+          ? this.button(t, `d-${m.name}`, "確定刪除？", (_e, cx) => this.act(m, "delete", cx), t.blocked)
+          : this.button(t, `d-${m.name}`, "刪除", (_e, cx) => { this.deleting = m.name; cx.notify(); }));
       }
     }
     actions.push(this.button(t, `f-${m.name}`, "開啟路徑", () => exec("explorer", [win(m.path)]).catch(() => null)));
@@ -269,16 +272,16 @@ export default class Mods extends View {
       .child(h_flex().gap(10).items_center()
         .child(div().flex_1().text_size(16).font_semibold().text_color(t.foreground).child("Mods"))
         .when(this.loading || this.checkingUpdates, (el) => el.child(svg("mods/c-mods/spinner.svg").size(12).text_color(t.working).spin(900)))
-        .when(newer.length > 1, (el) => el.child(this.button(t, "update-all", `全部更新（${newer.length}）`, () => this.update(newer, cx), t.accent)))
-        .child(this.button(t, "reload", "重新整理", () => { this.load(cx); this.check(cx); })))
+        .when(newer.length > 1, (el) => el.child(this.button(t, "update-all", `全部更新（${newer.length}）`, (_e, cx) => this.update(newer, cx), t.accent)))
+        .child(this.button(t, "reload", "重新整理", (_e, cx) => { this.load(cx); this.check(cx); })))
       .when(Boolean(this.github), (el) => el.child(h_flex().pt(4).child(div().id("github").text_size(12.5).text_color(t.dim).cursor_pointer()
         .hover((s) => s.text_color(t.accent))
         .on_click(() => exec("explorer", [this.github]).catch(() => null))
         .child(this.github))))
       .when(Boolean(this.error), (el) => el.child(div().pt(10).text_size(12.5).text_color(t.blocked).child(this.error)))
       .child(div().pt(10)
-        .when(Boolean(me), (el) => el.child(this.row(t, me, cx)).child(div().h(2).mb(6).rounded(1).bg(t.dim)))
-        .children(others.map((m) => this.row(t, m, cx))));
+        .when(Boolean(me), (el) => el.child(this.row(t, me)).child(div().h(2).mb(6).rounded(1).bg(t.dim)))
+        .children(others.map((m) => this.row(t, m))));
     return div().id("c-mods").track_focus(this.handle).relative().w_full().h(560).min_h(0)
       .on_key_down((e, cx) => {
         if (e.key !== "escape") return;
