@@ -285,7 +285,7 @@ powershell -ExecutionPolicy Bypass -File mods\c-pr\install.ps1
 
 **手動安裝：**
 
-1. 把 `mods/c-pr/` 裡的 `main.js`、`link.js`、`mod.json`、`jsconfig.json` 複製到 `~/.config/herdr-app/mods/c-pr/`。
+1. 把 `mods/c-pr/` 裡的 `main.js`、`link.js`、`mod.json`、`jsconfig.json` 和五個 `.svg`（`lock`、`check`、`x`、`spinner`、`refresh`）複製到 `~/.config/herdr-app/mods/c-pr/`。
 2. 要限制範圍的話，在同一個資料夾建 `config.json`：
 
    ```json
