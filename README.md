@@ -101,6 +101,13 @@ herdr 重開後，面板會記得上次選的 repo、筆數、哪些母票收起
 
 截圖不會自動刪除。不要的話，直接刪掉 `c-shot` 資料夾裡的檔案。
 
+**截不到對話框。** 對話框是跳在畫面正中間、後面畫面變暗的框，例如 Mods 視窗、c-pr 和 c-issue 點開的說明框、c-issue 設定 repo 的框、herdr 的「新增 worktree」和「Add machine」。herdr 一定把對話框放在 c-shot 上面，所以對話框開著的時候：
+
+- c-shot 的標記畫面被蓋在下面，標不到對話框。
+- 按鍵都被對話框拿走，`Esc` 關不掉 c-shot。先關掉對話框，再在畫面上點一下、按 `Esc`。
+
+要截對話框，改用 `Win+Shift+S` 截圖，再用 [c-clip](#c-clip貼上外部截圖) 按 `Ctrl+V` 貼給 Claude。可以拖曳的視窗（例如 k-chat）和右鍵選單不受影響，c-shot 截得到。
+
 ## c-clip：貼上外部截圖
 
 c-shot 只能截 herdr 自己的畫面。c-clip 讓你把 herdr 以外的截圖交給 Claude。只能在 Windows 用。
