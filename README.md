@@ -257,6 +257,36 @@ reg delete "HKCU\Software\Classes\Directory\shell\herdr" /f
 
 再刪掉 `herdr-open.vbs`。
 
+## 遠端桌面貼不上 herdr 複製的文字（Windows）
+
+這不是 mod。在 herdr 終端機複製的文字，到遠端桌面貼不上，要先貼到筆記本再複製一次才行。
+
+原因：herdr 複製時，剪貼簿沒有「主人」（`GetClipboardOwner` 是 0）。遠端桌面不會把這種複製送到遠端。
+
+[`tools/clip-owner-fix.ps1`](tools/clip-owner-fix.ps1) 在背景盯著剪貼簿，每 0.3 秒看一次。看到沒有主人、而且只有文字的複製，就把同樣的文字再複製一次，補上主人。跟手動貼到筆記本再複製是同一件事。圖片、檔案這類複製不會碰。已經在跑的話，再開一個會自己結束。
+
+1. 把 `tools/clip-owner-fix.ps1` 複製到 `~/.config/herdr-app/`。
+2. 在 PowerShell 跑下面這段，在「啟動」資料夾放一個捷徑，開機自動跑，然後先啟動一次：
+
+   ```powershell
+   $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\herdr-clip-owner-fix.lnk"
+   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+   $s.TargetPath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
+   $s.Arguments = "-STA -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:USERPROFILE\.config\herdr-app\clip-owner-fix.ps1`""
+   $s.WindowStyle = 7
+   $s.Save()
+   Start-Process $lnk
+   ```
+
+移除：
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*clip-owner-fix*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
+Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\herdr-clip-owner-fix.lnk"
+```
+
+再刪掉 `clip-owner-fix.ps1`。
+
 ## 安裝
 
 先下載這個 repo：
