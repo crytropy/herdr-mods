@@ -1,6 +1,6 @@
 // c-menu: a copy of Herdr 0.1.18's built-in `menu` mod (Apache-2.0), opened by c-spaces.
 // Changed: a space's menu has「討論（k-chat）」, which opens the k-chat window on that space,
-// and「叫回上個 session」, which reopens the last Claude chat there in a new tab.
+// and「繼續對話」, which reopens the last Claude chat there in a new tab.
 //
 // Context menus (Herdr's items). Opened as a popup with
 // props { tab: "pane" | "tab" | "space" | "global", target }.
@@ -76,7 +76,7 @@ function items(p, git) {
         ["Rename", "space.rename", { id: tg.id }],
         ["討論（k-chat）", "k-chat", { space: tg.id }],
         // A new tab there runs `claude --continue`: the last Claude chat in its folder comes back.
-        ["叫回上個 session", "tab.new", resume(tg.id)],
+        ["繼續對話", "tab.new", resume(tg.id)],
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ["Close", "space.close", { id: tg.id }],
