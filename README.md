@@ -28,6 +28,7 @@
 | [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
 | [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
 | [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
+| [c-sys](#c-syscpu記憶體用量) | 最下面狀態列的右邊，顯示這台電腦的 CPU 和記憶體用量，每秒更新。只能在 Windows 用。 |
 | [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
 安裝方式在最下面的[安裝](#安裝)。
@@ -231,6 +232,30 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 左下角那塊本來是 herdr 內建的 `workspace-chrome`，c-mods 換掉它，Settings、Add machine 照舊。
 
 只能在 Windows 用（靠 PowerShell 讀檔、複製）。
+
+## c-sys：CPU、記憶體用量
+
+最下面狀態列的右邊多一段，例如 `CPU 48%  RAM 16.9 / 31.8 GB`，每秒更新。只能在 Windows 用。
+
+- **CPU**：整台電腦的使用率，和工作管理員的數字同一個來源。
+- **RAM**：已使用／全部，單位是 GB。
+- 用量到 70% 變黃色，到 90% 變紅色。CPU 和 RAM 各看各的。
+- 只看 herdr 所在的這台電腦。目前的 space 在別台機器上時，顯示的還是這台。
+
+**怎麼讀數字**：c-sys 在背景開一個看不到視窗的 PowerShell（`sampler.ps1`），它每秒把數字寫進 `~/.config/herdr-app/c-sys/stats.json`，c-sys 讀那個檔。數字有變才重畫。
+
+- 這個 PowerShell 佔約 90 MB 記憶體，CPU 用量在 12 核的電腦上量到每 20 秒約 16 毫秒。
+- 同時只會有一個，版面上放幾個 c-sys 都一樣。
+- herdr 關掉、或把 c-sys 從版面拿掉後，它在約半分鐘內自己結束。c-sys 每 10 秒更新一次 `~/.config/herdr-app/c-sys/heartbeat`，它靠這個檔知道還有人在看。
+- 沒讀到數字時，那一段是空的。原因寫在 `~/.config/herdr-app/c-sys/sampler.error`。
+
+**改更新間隔**：在 `~/.config/herdr-app/mods/c-sys/` 放一個 `config.json`：
+
+```json
+{ "interval_ms": 500 }
+```
+
+單位是毫秒，可以填 250 到 60000，不放這個檔就是 1000。存檔後幾秒內套用，不用重開 herdr。
 
 ## 檔案總管右鍵開啟（Windows）
 
@@ -467,6 +492,30 @@ powershell -ExecutionPolicy Bypass -File mods\c-mods\install.ps1
 3. 把目前版面左下角（`sidebar-footer`）的 `workspace-chrome` 換成 `c-mods`，高度加一排。
 
 要改回原本的樣子，把版面裡 `sidebar-footer` 的 `c-mods` 改回 `workspace-chrome`。
+
+### c-sys
+
+只能在 Windows 用。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mods\c-sys\install.ps1
+```
+
+安裝程式會複製 c-sys，再把目前版面最下面的狀態列（`status`）改成左右兩格：左邊是原本的 `workspace-status`，右邊是 `c-sys`。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
+
+**手動安裝：**
+
+1. 把 `mods/c-sys/` 裡的 `main.js`、`mod.json`、`jsconfig.json`、`sampler.ps1` 複製到 `~/.config/herdr-app/mods/c-sys/`。
+2. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `"id": "status"` 那個區塊換成：
+
+   ```json
+   { "id": "status-row", "type": "row", "size": { "px": 28 }, "resizable": false,
+     "children": [
+       { "id": "status", "type": "block", "content": { "mod": "workspace-status" } },
+       { "id": "c-sys", "type": "block", "content": { "mod": "c-sys" }, "size": { "px": 230 } } ] }
+   ```
+
+要拿掉的話，刪掉 `c-sys` 那個區塊。
 
 ### k-chat
 
