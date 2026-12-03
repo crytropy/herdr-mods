@@ -281,23 +281,31 @@ reg delete "HKCU\Software\Classes\Directory\shell\herdr" /f
 [`tools/clip-owner-fix.ps1`](tools/clip-owner-fix.ps1) 在背景盯著剪貼簿，每 0.3 秒看一次。看到沒有主人、而且只有文字的複製，就把同樣的文字再複製一次，補上主人。跟手動貼到筆記本再複製是同一件事。圖片、檔案這類複製不會碰。已經在跑的話，再開一個會自己結束。
 
 1. 把 `tools/clip-owner-fix.ps1` 複製到 `~/.config/herdr-app/`。
-2. 在 PowerShell 跑下面這段，在「啟動」資料夾放一個捷徑，開機自動跑，然後先啟動一次：
+2. 在 PowerShell 跑下面這段，建一個排程工作 `herdr-clip-owner-fix`，然後先啟動一次。不用管理員權限：
 
    ```powershell
-   $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\herdr-clip-owner-fix.lnk"
-   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-   $s.TargetPath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
-   $s.Arguments = "-STA -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:USERPROFILE\.config\herdr-app\clip-owner-fix.ps1`""
-   $s.WindowStyle = 7
-   $s.Save()
-   Start-Process $lnk
+   $action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-STA -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:USERPROFILE\.config\herdr-app\clip-owner-fix.ps1`""
+   $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+   $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+   $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
+   Register-ScheduledTask -TaskName 'herdr-clip-owner-fix' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force
+   Start-ScheduledTask -TaskName 'herdr-clip-owner-fix'
    ```
+
+排程每分鐘看一次。腳本還在跑就什麼都不做（`IgnoreNew`）；腳本不見了就重開。所以登入後一分鐘內會自己跑起來，被關掉也會在一分鐘內回來。
+
+不要另外用捷徑或手動開這支腳本。那樣排程每分鐘開的那一個會馬上結束，視窗會每分鐘閃一下。之前照舊做法在「啟動」資料夾放過捷徑的，先刪掉捷徑、關掉舊的再建排程：
+
+```powershell
+Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\herdr-clip-owner-fix.lnk"
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*clip-owner-fix.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
+```
 
 移除：
 
 ```powershell
-Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*clip-owner-fix*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
-Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\herdr-clip-owner-fix.lnk"
+Unregister-ScheduledTask -TaskName 'herdr-clip-owner-fix' -Confirm:$false
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*clip-owner-fix.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
 ```
 
 再刪掉 `clip-owner-fix.ps1`。
