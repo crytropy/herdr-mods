@@ -141,7 +141,7 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 
 兩個 mod 是從 herdr 0.1.18 內建的 `tabs`、`spaces` clone 來改的，其他功能都一樣。herdr 之後更新這兩個內建 mod 時，c-tabs、c-spaces 不會跟著更新。
 
-在左邊的 space 上按右鍵，跳出的選單是 `c-menu`，從 herdr 0.1.18 內建的 `menu` clone 來的。它多了一項「討論（k-chat）」：打開 k-chat 視窗，以那個 space 當主 space。沒裝 k-chat 的話，點了沒有反應。還有一項「繼續對話」：在那個 space 開一個新分頁，在它的資料夾跑 `claude --continue`，接回那裡最後一次的 Claude 對話。不小心按兩次 `Ctrl+C` 關掉 Claude 時，用它最快。c-menu 跟著 c-tabs 的安裝程式一起裝。
+在左邊的 space 上按右鍵，跳出的選單是 `c-menu`，從 herdr 0.1.18 內建的 `menu` clone 來的。它多了一項「討論（k-chat）」：打開 k-chat 視窗，以那個 space 當主 space。沒裝 k-chat 的話，點了沒有反應。還有一項「恢復對話」：在那個 space 開一個新分頁，在它的資料夾跑 `claude --continue`，接回那裡最後一次的 Claude 對話。不小心按兩次 `Ctrl+C` 關掉 Claude 時，用它最快。c-menu 跟著 c-tabs 的安裝程式一起裝。
 
 左邊側邊欄縮成窄條時，不顯示藍點。收起的狀態只記在這台電腦。
 
