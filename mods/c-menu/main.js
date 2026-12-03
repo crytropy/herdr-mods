@@ -1,5 +1,6 @@
 // c-menu: a copy of Herdr 0.1.18's built-in `menu` mod (Apache-2.0), opened by c-spaces.
-// Changed: a space's menu has「討論（k-chat）」, which opens the k-chat window on that space.
+// Changed: a space's menu has「討論（k-chat）」, which opens the k-chat window on that space,
+// and「叫回上個 session」, which reopens the last Claude chat there in a new tab.
 //
 // Context menus (Herdr's items). Opened as a popup with
 // props { tab: "pane" | "tab" | "space" | "global", target }.
@@ -22,6 +23,12 @@ async function checkout(folder, on) {
   const common = await exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: folder, on });
   if (top.code !== 0 || common.code !== 0) return null;
   return common.stdout.trim() === `${top.stdout.trim()}/.git` ? "main" : "linked";
+}
+
+function resume(id) {
+  const space = spaces().find((s) => s.id === id);
+  const folder = space && place(space);
+  return { space: id, ...(folder ? { folder } : {}), argv: ["claude", "--continue"] };
 }
 
 function items(p, git) {
@@ -68,6 +75,8 @@ function items(p, git) {
       return [
         ["Rename", "space.rename", { id: tg.id }],
         ["討論（k-chat）", "k-chat", { space: tg.id }],
+        // A new tab there runs `claude --continue`: the last Claude chat in its folder comes back.
+        ["叫回上個 session", "tab.new", resume(tg.id)],
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ["Close", "space.close", { id: tg.id }],
@@ -85,7 +94,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "k-chat" ? "layers" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : args?.argv?.[1] === "--continue" ? "clock" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "k-chat" ? "layers" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 
