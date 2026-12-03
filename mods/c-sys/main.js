@@ -14,6 +14,8 @@ const RESTART_MS = 15000;
 const WARN_PERCENT = 70;
 const HIGH_PERCENT = 90;
 const GIB = 1024 ** 3;
+// Room for "100%", so the RAM text beside it stays put as the CPU number changes.
+const CPU_WIDTH = 36;
 
 const win = (path) => path.replace(/\//g, "\\");
 
@@ -89,13 +91,14 @@ export default class Sys extends View {
   render() {
     const t = theme();
     const level = (percent) => (percent >= HIGH_PERCENT ? t.ansi1 : percent >= WARN_PERCENT ? t.ansi3 : t.muted);
-    const item = (name, value, width, color) => h_flex().gap(6).items_center()
+    // A value narrower than its text wraps one character per line: never wrap, never shrink.
+    const item = (name, value, color, width) => h_flex().flex_none().gap(6).items_center()
       .child(div().text_color(t.dim).child(name))
-      .child(div().w(width).text_color(color).child(value));
-    return h_flex().id(ME).size_full().px(14).gap(14).items_center().justify_end()
+      .child(div().flex_none().whitespace_nowrap().text_color(color).when(Boolean(width), (el) => el.w(width)).child(value));
+    return h_flex().id(ME).size_full().px(14).gap(14).items_center().justify_end().whitespace_nowrap()
       .bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
       .when(this.cpu !== null, (el) => el
-        .child(item("CPU", `${this.cpu}%`, 30, level(this.cpu)))
-        .child(item("RAM", this.ram, 96, level(this.ramPercent))));
+        .child(item("CPU", `${this.cpu}%`, level(this.cpu), CPU_WIDTH))
+        .child(item("RAM", this.ram, level(this.ramPercent))));
   }
 }

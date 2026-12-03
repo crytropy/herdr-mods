@@ -512,7 +512,7 @@ powershell -ExecutionPolicy Bypass -File mods\c-sys\install.ps1
    { "id": "status-row", "type": "row", "size": { "px": 28 }, "resizable": false,
      "children": [
        { "id": "status", "type": "block", "content": { "mod": "workspace-status" } },
-       { "id": "c-sys", "type": "block", "content": { "mod": "c-sys" }, "size": { "px": 230 } } ] }
+       { "id": "c-sys", "type": "block", "content": { "mod": "c-sys" }, "size": { "px": 250 } } ] }
    ```
 
 要拿掉的話，刪掉 `c-sys` 那個區塊。

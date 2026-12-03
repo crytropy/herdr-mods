@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 
 $appHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { Join-Path $HOME '.config\herdr-app' }
 $utf8 = New-Object Text.UTF8Encoding $false
-$width = 230
+$width = 250
 
 Write-Host ''
 Write-Host 'c-sys：CPU、記憶體用量' -ForegroundColor Cyan
