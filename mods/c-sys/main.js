@@ -31,7 +31,7 @@ export default class Sys extends View {
     this.started = 0;
     this.busy = false;
     this.dir = win(`${appHome()}/${ME}`);
-    if (checking() || window()?.platform !== "windows") return;
+    if (checking()) return;
     cx.spawn(async (cx) => {
       this.interval = await this.readInterval();
       await mkdir(this.dir, { recursive: true });
@@ -50,7 +50,8 @@ export default class Sys extends View {
   }
 
   tick(cx) {
-    if (this.busy) return;
+    // Asked on every tick: right after the app starts, window() can still be null.
+    if (this.busy || window()?.platform !== "windows") return;
     this.busy = true;
     cx.spawn(async (cx) => {
       try {
