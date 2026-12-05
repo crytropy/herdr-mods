@@ -25,7 +25,7 @@
 | [c-pr](#c-prgithub-pr-面板) | 右側面板，列出我開的 PR，顯示 CI、review、能不能合併。可以點開看說明，直接合併。 |
 | [c-issue](#c-issuegithub-issue-面板) | 右側面板，列出指定 repo 的 open issue，子票排在母票下面，標出被擋住的 issue。可以拖曳排序、做數字記號、點開看內文。 |
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
-| [c-clip](#c-clip貼上外部截圖) | 把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）存成檔案，按 `Ctrl+V` 在終端機貼上路徑給 Claude。只能在 Windows 用。 |
+| [c-clip](#c-clip貼上外部截圖) | 讓 `Ctrl+V` 也能把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）貼給 Claude Code。只能在 Windows 用。 |
 | [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
 | [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
 | [c-sys](#c-syscpu記憶體用量) | 最下面狀態列的右邊，顯示這台電腦的 CPU 和記憶體用量，每秒更新。只能在 Windows 用。 |
@@ -111,14 +111,17 @@ herdr 重開後，面板會記得上次選的 repo、筆數、哪些母票收起
 
 ## c-clip：貼上外部截圖
 
-c-shot 只能截 herdr 自己的畫面。c-clip 讓你把 herdr 以外的截圖交給 Claude。只能在 Windows 用。
+c-shot 只能截 herdr 自己的畫面。c-clip 讓你把 herdr 以外的截圖交給 Claude Code。只能在 Windows 用。
+
+在 Windows 上，Claude Code 要按 `Alt+V` 才會從剪貼簿貼圖，`Ctrl+V` 只貼文字。c-clip 讓 `Ctrl+V` 兩種都能貼：剪貼簿裡是圖，就替你按 `Alt+V`。
 
 1. 用任何工具截圖，把圖複製到剪貼簿。
    - Snipaste：框選完按 `Ctrl+C`。按 `Ctrl+S` 存檔或按 `F3` 釘圖的話，圖不會進剪貼簿。
    - Windows 內建：`Win+Shift+S`，截完圖就在剪貼簿裡。
-2. 點一下要貼上的終端機，按 `Ctrl+V`，或從指令面板找「貼上外部截圖（c-clip）」。
-3. c-clip 把圖存成 `~/.config/herdr-app/c-shot/clip-<時間>.png`，然後在終端機貼上一行字，例如 `看截圖 C:\...\clip-20261130-155814.png：`。不會按 Enter。
-4. 接著打你要改什麼，再送出。Claude 會讀那張圖。
+2. 點一下 Claude Code 的終端機，按 `Ctrl+V`，或從指令面板找「貼上外部截圖（c-clip）」。
+3. Claude Code 自己從剪貼簿讀圖，輸入框出現 `[Image #1]`。
+
+剪貼簿裡的圖不會被換掉，同一張圖可以貼很多次。
 
 剪貼簿裡沒有圖的話，`Ctrl+V` 照常貼上：
 
@@ -126,7 +129,7 @@ c-shot 只能截 herdr 自己的畫面。c-clip 讓你把 herdr 以外的截圖�
 - 剪貼簿是檔案總管複製的檔案：跟原本一樣，當作拖曳檔案進來。
 - 終端機在另一台機器上：交給 herdr 原本的 `terminal.paste_image`，c-clip 不處理。
 
-c-clip 用剪貼簿傳那行字，所以貼完圖後剪貼簿裡是那行字，不是圖。截圖不會自動刪除，和 c-shot 的截圖放在同一個資料夾。
+`Alt+V` 是 Claude Code 的快捷鍵。終端機裡跑的不是 Claude Code 的話，貼圖不會有反應。
 
 ## c-tabs、c-spaces：分頁的 X 改成收起
 

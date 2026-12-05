@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "place": "none",
   "title": "貼上外部截圖",
   "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 360, "height": 56 },
