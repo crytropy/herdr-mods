@@ -46,4 +46,4 @@ if (-not (Test-Path $keysPath)) {
 
 Write-Host ''
 Write-Host '完成。' -ForegroundColor Green
-Write-Host '截圖並複製後，在 herdr 的終端機按 Ctrl+V。剪貼簿是文字的話，照常貼上文字。'
+Write-Host '截圖並複製後，在 herdr 的 Claude Code 按 Ctrl+V。剪貼簿是文字的話，照常貼上文字。'
