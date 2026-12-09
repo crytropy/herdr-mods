@@ -137,6 +137,20 @@ function day(iso) {
   return String(iso ?? "").slice(0, 10);
 }
 
+// herdr 0.1.21 的 bug：換行剛好斷在行內程式碼開頭的空格上（`  已補上…`），整個 app 會閃退。
+// 行內程式碼頭尾的空格拿掉、中間連續空格縮成一個；``` 區塊不動。
+function tidy(md) {
+  let fence = false;
+  return md.split("\n").map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (fence) return line;
+    return line.replace(/(`+)([^`]*?)\1/g, (all, tick, body) => {
+      const t = body.trim().replace(/\s{2,}/g, " ");
+      return t ? `${tick}${t}${tick}` : all;
+    });
+  }).join("\n");
+}
+
 // 說明和留言接成一份 Markdown，留言之間用橫線隔開。
 function page(pr) {
   const parts = [pr.body?.trim() || "（沒有說明）"];
@@ -146,7 +160,7 @@ function page(pr) {
   }
   const more = (pr.comments?.totalCount ?? 0) - comments.length;
   if (more > 0) parts.push(`---\n\n還有 ${more} 則留言，請到瀏覽器看。`);
-  return parts.join("\n\n");
+  return tidy(parts.join("\n\n"));
 }
 
 function openUrl(url) {
