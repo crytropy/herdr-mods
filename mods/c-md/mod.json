@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "place": "none",
+  "title": "Markdown",
+  "link_handlers": [{ "kind": "file", "pattern": "(?i)\\.(md|markdown)$" }],
+  "palette": [
+    { "title": "開啟 Markdown（c-md）", "command": "pane.split", "args": { "direction": "right", "mod": "c-md" }, "words": "markdown md 預覽 閱讀 編輯 preview" }
+  ]
+}
