@@ -1,7 +1,7 @@
 # herdr copies text with no clipboard owner, and Remote Desktop does not
 # pass such a copy to the remote machine. This watches the clipboard and,
 # when plain text arrives with no owner, sets the same text again so it
-# has one. Run with: powershell -STA -WindowStyle Hidden -File clip-owner-fix.ps1
+# has one. Run with: conhost.exe --headless powershell -STA -WindowStyle Hidden -File clip-owner-fix.ps1
 
 $created = $false
 $mutex = New-Object Threading.Mutex($true, 'Local\herdr-clip-owner-fix', [ref]$created)
