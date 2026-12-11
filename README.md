@@ -312,7 +312,7 @@ reg delete "HKCU\Software\Classes\Directory\shell\herdr" /f
 2. 在 PowerShell 跑下面這段，建一個排程工作 `herdr-clip-owner-fix`，然後先啟動一次。不用管理員權限：
 
    ```powershell
-   $action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-STA -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:USERPROFILE\.config\herdr-app\clip-owner-fix.ps1`""
+   $action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument "--headless `"$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe`" -STA -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:USERPROFILE\.config\herdr-app\clip-owner-fix.ps1`""
    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
@@ -321,6 +321,8 @@ reg delete "HKCU\Software\Classes\Directory\shell\herdr" /f
    ```
 
 排程每分鐘看一次。腳本還在跑就什麼都不做（`IgnoreNew`）；腳本不見了就重開。所以登入後一分鐘內會自己跑起來，被關掉也會在一分鐘內回來。
+
+前面的 `conhost.exe --headless` 是為了不開視窗。預設終端機是 Windows Terminal 的電腦，不理 `-WindowStyle Hidden`，會留一個標題是 `powershell.exe` 的視窗。之前沒加 `--headless` 建的排程，照上面那段重跑一次就好（`-Force` 會蓋掉舊的），再關掉舊的那個（用下面那行 `Stop-Process`），一分鐘內會用新方式重開。
 
 不要另外用捷徑或手動開這支腳本。那樣排程每分鐘開的那一個會馬上結束，視窗會每分鐘閃一下。之前照舊做法在「啟動」資料夾放過捷徑的，先刪掉捷徑、關掉舊的再建排程：
 
