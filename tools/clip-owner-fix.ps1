@@ -1,7 +1,10 @@
 # herdr copies text with no clipboard owner, and Remote Desktop does not
 # pass such a copy to the remote machine. This watches the clipboard and,
 # when plain text arrives with no owner, sets the same text again so it
-# has one. Run with: conhost.exe --headless powershell -STA -WindowStyle Hidden -File clip-owner-fix.ps1
+# has one. It does this only while the session is a Remote Desktop one:
+# other remote tools such as RustDesk sync the clipboard themselves, and an
+# extra copy gives them one more change to send back over a screenshot.
+# Run with: conhost.exe --headless powershell -STA -WindowStyle Hidden -File clip-owner-fix.ps1
 
 $created = $false
 $mutex = New-Object Threading.Mutex($true, 'Local\herdr-clip-owner-fix', [ref]$created)
@@ -48,6 +51,7 @@ while ($true) {
   $seq = [ClipOwnerFix]::GetClipboardSequenceNumber()
   if ($seq -eq $last) { continue }
   $last = $seq
+  if (-not [Windows.Forms.SystemInformation]::TerminalServerSession) { continue }
   try {
     if ([ClipOwnerFix]::GetClipboardOwner() -ne [IntPtr]::Zero) { continue }
     if (-not [ClipOwnerFix]::OnlyText()) { continue }

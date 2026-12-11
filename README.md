@@ -329,7 +329,7 @@ reg delete "HKCU\Software\Classes\Directory\shell\herdr" /f
 
 原因：herdr 複製時，剪貼簿沒有「主人」（`GetClipboardOwner` 是 0）。遠端桌面不會把這種複製送到遠端。
 
-[`tools/clip-owner-fix.ps1`](tools/clip-owner-fix.ps1) 在背景盯著剪貼簿，每 0.3 秒看一次。看到沒有主人、而且只有文字的複製，就把同樣的文字再複製一次，補上主人。跟手動貼到筆記本再複製是同一件事。圖片、檔案這類複製不會碰。已經在跑的話，再開一個會自己結束。
+[`tools/clip-owner-fix.ps1`](tools/clip-owner-fix.ps1) 在背景盯著剪貼簿，每 0.3 秒看一次。看到沒有主人、而且只有文字的複製，就把同樣的文字再複製一次，補上主人。跟手動貼到筆記本再複製是同一件事。圖片、檔案這類複製不會碰。只有用 Windows 遠端桌面連進來時才會做事；用 RustDesk 這類自己會同步剪貼簿的工具時，它什麼都不做，免得多出來的那次複製被同步回去，蓋掉你剛截的圖。已經在跑的話，再開一個會自己結束。
 
 1. 把 `tools/clip-owner-fix.ps1` 複製到 `~/.config/herdr-app/`。
 2. 在 PowerShell 跑下面這段，建一個排程工作 `herdr-clip-owner-fix`，然後先啟動一次。不用管理員權限：
