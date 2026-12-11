@@ -1,0 +1,187 @@
+// 在窗格裡看 Markdown：排好版顯示，檔案一改就跟著更新。可以切到編輯模式直接改、存檔。
+// 檔案路徑由 props().file 給（link.js 開窗格時放進去）；沒給就顯示「選檔案」。
+import { View, div } from "gpui-kit";
+import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
+import { readTextFile, writeTextFile, watchFolder, pickFiles, theme, settings, props } from "herdr";
+
+const base = (p) => p.split(/[\\/]/).pop();
+const folder = (p) => p.replace(/[\\/][^\\/]*$/, "") || p;
+
+// herdr 0.1.21 在 inline code 裡剛好從開頭空白處折行會當掉（c-issue 同樣的修法）。
+// 只改顯示用的那份，檔案本身不動。
+function tidy(md) {
+  let fence = false;
+  return md.split("\n").map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (fence) return line;
+    return line.replace(/(`+)([^`]*?)\1/g, (all, tick, body) => {
+      const t = body.trim().replace(/\s{2,}/g, " ");
+      return t ? `${tick}${t}${tick}` : all;
+    });
+  }).join("\n");
+}
+
+export default class Markdown extends View {
+  init(_props, cx) {
+    this.file = props()?.file ?? null;
+    this.text = null;      // 磁碟上最後讀到的內容
+    this.base = null;      // 編輯器是從哪一版改起的（存檔時拿來確認沒人動過）
+    this.editor = null;
+    this.mode = "read";
+    this.dirty = false;
+    this.error = null;
+    this.note = null;      // 標題列右邊的小字：已儲存、外面改過了…
+    if (this.file) this.open(cx);
+  }
+
+  open(cx) {
+    this.reload(cx);
+    const file = this.file;
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if (this.file !== file) return;
+        let changed;
+        try { this.watch = watchFolder(folder(file)); changed = await this.watch; }
+        catch { await cx.sleep(2000); changed = null; }   // 監看不了就每 2 秒看一次
+        if (this.file !== file) return;
+        if (changed && !changed.length) continue;   // 被 cancel 掉
+        await cx.sleep(120);   // 存檔常常一次觸發好幾個事件，等它停
+        await this.reload(cx);
+      }
+    });
+  }
+
+  async reload(cx) {
+    const file = this.file;
+    let text;
+    try { text = await readTextFile(file); }
+    catch (e) { this.error = `讀不到檔案：${e}`; cx.notify(); return; }
+    if (this.file !== file) return;
+    if (text === null) { this.error = "找不到這個檔案（可能被刪掉或改名了）"; cx.notify(); return; }
+    this.error = null;
+    if (text === this.text) return;
+    this.text = text;
+    if (this.dirty) this.note = "檔案在外面被改過了，存檔前先「重新載入」";
+    else this.base = text;
+    if (this.editor && !this.dirty) this.editor.set_value(text);
+    cx.notify();
+  }
+
+  ensureEditor() {
+    if (this.editor) return;
+    const t = theme();
+    this.editor = EditorState.new({
+      language: "markdown", value: this.base ?? "", soft_wrap: true, folding: false,
+      syntax: { keyword: t.ansi4, string: t.ansi2, comment: t.dim, function: t.ansi6, heading: t.ansi4, code: t.ansi2, quote: t.dim, link: t.ansi6 },
+    });
+    this.editor.on("change", (_e, cx) => {
+      const dirty = this.editor.value() !== this.base;
+      if (dirty !== this.dirty) { this.dirty = dirty; this.note = null; cx.notify(); }
+    });
+  }
+
+  setMode(mode, cx) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (mode === "edit") { this.ensureEditor(); this.editor.focus(); }
+    else this.editor?.blur();
+    cx.notify();
+  }
+
+  save(cx) {
+    if (!this.editor || !this.dirty) return;
+    const value = this.editor.value(), file = this.file;
+    cx.spawn(async (cx) => {
+      try {
+        // expected 是開始改時的內容：外面改過的話磁碟上已經不一樣，herdr 會擋下來，不會蓋掉別人的。
+        await writeTextFile(file, value, this.base);
+        this.text = this.base = value;
+        this.dirty = this.editor.value() !== value;
+        this.note = "已儲存";
+      } catch {
+        this.note = "沒存成：檔案在外面被改過了，先「重新載入」";
+      }
+      cx.notify();
+    });
+  }
+
+  // 丟掉自己改的，換成磁碟上的內容。
+  discard(cx) {
+    this.base = this.text;
+    this.dirty = false;
+    this.editor?.set_value(this.text ?? "");
+    this.note = null;
+    cx.spawn((cx) => this.reload(cx));
+    cx.notify();
+  }
+
+  pick(cx) {
+    cx.spawn(async (cx) => {
+      const files = await pickFiles({ prompt: "開啟" }).catch(() => null);
+      if (!files?.length) return;
+      this.watch?.cancel();
+      this.editor?.release();
+      this.editor = null; this.text = this.base = null; this.dirty = false; this.note = null; this.mode = "read";
+      this.file = files[0];
+      this.open(cx);
+      cx.notify();
+    });
+  }
+
+  button(id, label, active, onClick, t) {
+    return div().id(id).px(10).h(24).flex().items_center().rounded(6).cursor_pointer().text_size(12)
+      .when(active, (el) => el.bg(t.hover).text_color(t.foreground))
+      .when(!active, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover)))
+      .on_click((_e, cx) => onClick(cx))
+      .child(label);
+  }
+
+  render() {
+    const t = theme(), font = settings();
+    const editing = this.mode === "edit" && this.editor;
+    const source = this.dirty ? this.editor.value() : (this.text ?? "");
+    if (source !== this.shownSource) { this.shownSource = source; this.shown = tidy(source); }
+    const shown = this.shown;
+
+    const bar = h_flex().h(36).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border)
+      .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium()
+        .child((this.file ? base(this.file) : "Markdown") + (this.dirty ? " ●" : "")))
+      .when(Boolean(this.note), (el) => el.child(div().text_size(11.5).text_color(t.dim).truncate().child(this.note)))
+      .when(Boolean(this.file), (el) => el
+        .when(this.dirty, (el) => el
+          .child(this.button("c-md-discard", "重新載入", false, (cx) => this.discard(cx), t))
+          .child(this.button("c-md-save", "儲存", true, (cx) => this.save(cx), t)))
+        .child(h_flex().gap(2).p(2).rounded(8).border_1().border_color(t.border)
+          .child(this.button("c-md-read", "閱讀", this.mode === "read", (cx) => this.setMode("read", cx), t))
+          .child(this.button("c-md-edit", "編輯", this.mode === "edit", (cx) => this.setMode("edit", cx), t))));
+
+    let body;
+    if (!this.file) {
+      body = v_flex().flex_1().items_center().justify_center().gap(10).text_color(t.dim)
+        .child("還沒有選檔案")
+        .child(this.button("c-md-pick", "選一個 .md 檔", true, (cx) => this.pick(cx), t));
+    } else if (this.error) {
+      body = div().p(14).text_color(t.dim).child(this.error);
+    } else if (this.text === null) {
+      body = div().p(14).text_color(t.dim).child("讀取中…");
+    } else if (editing) {
+      body = Editor.new(this.editor).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0);
+    } else {
+      body = div().id("c-md-scroll").flex_1().min_h(0).overflow_y_scrollbar().px(20).py(14)
+        .child(TextView.markdown("c-md-view", shown).selectable(true));
+    }
+
+    return v_flex().id("c-md").size_full().min_h(0).overflow_hidden().bg(t.background).text_color(t.foreground).text_size(14)
+      .on_key_down((e, cx) => {
+        const k = e.keystroke;
+        if (k === "cmd-s" || k === "ctrl-s") { this.save(cx); cx.stop_propagation(); }
+      })
+      .child(bar)
+      .child(body);
+  }
+
+  close() {
+    this.watch?.cancel();
+    this.editor?.release();
+  }
+}
