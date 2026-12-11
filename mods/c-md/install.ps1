@@ -1,4 +1,4 @@
-# 把 c-md（Markdown 檢視、編輯）裝進 herdr。
+﻿# 把 c-md（Markdown 檢視、編輯）裝進 herdr。
 # 用法：powershell -ExecutionPolicy Bypass -File mods\c-md\install.ps1
 $ErrorActionPreference = 'Stop'
 
