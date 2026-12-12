@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "place": "right",
+  "size": 340,
+  "title": "筆記",
+  "palette": [
+    { "title": "筆記本（c-note）", "command": "pane.split", "args": { "direction": "right", "mod": "c-note" }, "words": "note notes notebook 筆記 記事 備忘" }
+  ]
+}
