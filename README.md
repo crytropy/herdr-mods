@@ -29,6 +29,7 @@
 | [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
 | [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
 | [c-md](#c-mdmarkdown-檢視編輯) | 在終端機裡 `Ctrl+點` 一個 `.md` 路徑，右邊開一個窗格顯示排好版的內容，檔案一改就跟著更新。可以切到編輯模式直接改。 |
+| [c-note](#c-note筆記本) | 右側筆記本面板。新增、打字自動存檔、刪除會先放進垃圾桶。每則筆記是一個 `.md` 檔。 |
 | [c-sys](#c-syscpu記憶體用量) | 最下面狀態列的右邊，顯示這台電腦的 CPU 和記憶體用量，每秒更新。只能在 Windows 用。 |
 | [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
@@ -169,6 +170,8 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 
 面板只看不改，不會切分支、不會刪東西。跟 c-tabs 一起裝；版面裡沒有 `c-git` 區塊時，不顯示 Git 按鈕。
 
+版面裡有 [c-note](#c-note筆記本) 面板時，Git 按鈕左邊還會多一顆「筆記」按鈕，用來收起、打開筆記面板。
+
 ## k-chat：多 agent 討論（fork）
 
 **來源**：fork 自 Kirin 的 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials) 的 [`k-chat/`](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)，commit [`8981d8a`](https://github.com/kirinchen/herdr-essentials/tree/8981d8ade0f7facec72e1af6a63816710f87c83c/k-chat)。授權是 Apache License 2.0，全文在 [`mods/k-chat/LICENSE`](mods/k-chat/LICENSE)。
@@ -258,6 +261,28 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - 有些磁碟機的路徑。在作者的電腦上，C 槽的都點不到（`C:/Users/...`、`C:/ProgramData/...`），D 槽的可以，跟終端機在哪個槽無關。
 
 點不到的話，前面加 `file:///`，寫成 `file:///C:/Users/me/notes.md` 就點得到。要 Claude 給你路徑時都這樣寫，可以在 `CLAUDE.md` 交代它。
+
+## c-note：筆記本
+
+右側面板，隨手記東西。
+
+- 按「＋ 新筆記」開一則新的，直接打字。
+- 停手一下就自動存檔，不用按儲存。想馬上存就按 `Ctrl+S`。
+- 第一行有字的那行就是標題，前面的 `#` 會拿掉。
+- 列表新的在上面，標題下面是建立時間。
+- 按「← 返回」回到列表。整則都是空的，返回時會自動刪掉。
+- 刪除要按兩次：第一次變成「確定刪除？」，再按一次才刪。刪掉的搬到筆記資料夾裡的 `.trash/`，要救回來從那裡拿。
+- 筆記在外面被改了（例如 Claude 也在寫）：你還沒改的話，面板直接換成新的；你改到一半的話，不會蓋掉外面的，會停止自動存檔，按「重新載入」拿外面那版。
+- 也可以從指令面板找「筆記本（c-note）」打開。
+- 有裝 c-tabs 的話，分頁列右邊多一顆「筆記」按鈕，點一下收起面板，再點一下打開。面板打開時按鈕是亮的。
+
+每則筆記是一個 `.md` 檔，檔名是建立時間，例如 `20261212-143015.md`。預設放在 `~/.config/herdr-app/c-note/`。要放別的地方（例如雲端硬碟），在 `~/.config/herdr-app/mods/c-note/` 放一個 `config.json`：
+
+```json
+{ "folder": "D:/notes" }
+```
+
+改完要重開面板才會換。資料夾裡其他的 `.md` 檔也會列出來。
 
 ## c-sys：CPU、記憶體用量
 
@@ -530,6 +555,16 @@ powershell -ExecutionPolicy Bypass -File mods\c-md\install.ps1
 安裝程式會複製 c-md。herdr 看到它之後，會自己把它加進目前版面的 `link_handlers`。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
 
 **手動安裝：** 把 `mods/c-md/` 裡的 `main.js`、`link.js`、`mod.json`、`jsconfig.json` 複製到 `~/.config/herdr-app/mods/c-md/`。
+
+### c-note
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mods\c-note\install.ps1
+```
+
+裝好後，herdr 會自動把面板放到右側。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
+
+**手動安裝：** 先換到自己的版面（見 c-pr 的手動安裝第 3 步），再把 `mods/c-note/` 裡的 `main.js`、`mod.json`、`jsconfig.json` 複製到 `~/.config/herdr-app/mods/c-note/`。
 
 ### c-sys
 

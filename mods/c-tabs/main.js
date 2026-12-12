@@ -38,6 +38,16 @@ function find(node, id) {
   return null;
 }
 
+// The first block showing this mod (its id is random, given when herdr placed it).
+function findMod(node, mod) {
+  if (node?.content?.mod === mod) return node;
+  for (const child of node?.children ?? []) {
+    const found = findMod(child, mod);
+    if (found) return found;
+  }
+  return null;
+}
+
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 
@@ -192,6 +202,13 @@ export default class Tabs extends View {
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
         }).child(svg(icon).size(14)).child(label);
     };
+    // c-note sits in its own column, not in the side panel: the button only shows or hides it.
+    const note = findMod(root, "c-note");
+    const noteButton = () => h_flex().id("panel-c-note").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+      .text_size(12).bg(note.hidden ? t.chrome : t.selected).text_color(note.hidden ? t.muted : t.foreground)
+      .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+      .on_click(() => run("layout.toggle", { id: note.id }))
+      .child(svg("mods/c-note/note.svg").size(14)).child("筆記");
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
@@ -199,6 +216,7 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      .when(Boolean(note), el => el.child(noteButton()))
       .when(hasGit, el => el.child(panelButton("c-git", gitLabel, "mods/c-git/branch.svg")))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
