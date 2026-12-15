@@ -30,7 +30,7 @@
 | [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
 | [c-md](#c-mdmarkdown-檢視編輯) | 在終端機裡 `Ctrl+點` 一個 `.md` 路徑，右邊開一個窗格顯示排好版的內容，檔案一改就跟著更新。可以切到編輯模式直接改。 |
 | [c-note](#c-note筆記本) | 右側筆記本面板。新增、打字自動存檔、刪除會先放進垃圾桶。每則筆記是一個 `.md` 檔。 |
-| [c-sys](#c-syscpu記憶體用量) | 最下面狀態列的右邊，顯示這台電腦的 CPU 和記憶體用量，每秒更新。只能在 Windows 用。 |
+| [c-sys](#c-syscpu記憶體用量) | 最下面狀態列的右邊，顯示這台電腦的 CPU 和記憶體用量，每秒更新。Windows、macOS 可用。 |
 | [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
 安裝方式在最下面的[安裝](#安裝)。
@@ -229,7 +229,7 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 - 只列你自己裝的 mod，herdr 內建的不列。`herdr-app status` 報錯的 mod 標 **錯誤**。
 - **使用中／停止**：停止會把 mod 資料夾搬到 `~/.config/herdr-app/mods-disabled/`，並把版面上用到它的區塊藏起來；切回使用中就搬回來、區塊再顯示。
 - **刪除**：按一次變成「確定刪除？」，再按一次才刪（Esc 取消）。停止中的也刪得掉。
-- **開啟路徑**：用檔案總管打開那個 mod 的資料夾。
+- **開啟路徑**：用檔案總管（macOS 是 Finder）打開那個 mod 的資料夾。
 - 每個 mod 下面一行小字：**版號**和**更新時間**，例如 `0.1.0 · 更新於 2026-12-02 19:04`。repo 有別的版號時寫成 `0.1.0 → 0.2.0`。
   - 版號讀 mod 的 `mod.json` 裡的 `version`，規則見[版號](#版號)。舊的 mod 沒有版號，按一次更新就有。
   - 更新時間是按「更新」的時間，記在 mod 資料夾的 `.c-mods.json`。沒按過更新的，用資料夾裡最新那個檔案的修改時間。
@@ -242,7 +242,7 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 
 左下角那塊本來是 herdr 內建的 `workspace-chrome`，c-mods 換掉它，Settings、Add machine 照舊。
 
-只能在 Windows 用（靠 PowerShell 讀檔、複製）。
+讀檔、複製靠一支小腳本：Windows 用 `mods.ps1`（PowerShell），macOS 用 `mods.mjs`，要先裝 [Node.js](https://nodejs.org/)。Linux 也走 `mods.mjs`，但沒有試過。
 
 ## c-md：Markdown 檢視、編輯
 
@@ -290,14 +290,16 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 
 ## c-sys：CPU、記憶體用量
 
-最下面狀態列的右邊多一段，例如 `CPU 48%  RAM 16.9 / 31.8 GB`，每秒更新。只能在 Windows 用。
+最下面狀態列的右邊多一段，例如 `CPU 48%  RAM 16.9 / 31.8 GB`，每秒更新。Windows、macOS 可用。
 
-- **CPU**：整台電腦的使用率，和工作管理員的數字同一個來源。
-- **RAM**：已使用／全部，單位是 GB。
+- **CPU**：整台電腦的使用率。Windows 和工作管理員的數字同一個來源，macOS 讀 `iostat`。
+- **RAM**：已使用／全部，單位是 GB。macOS 的「已使用」照活動監視器的算法：App、系統固定佔用、壓縮過的加起來，不算檔案快取。
 - 用量到 70% 變黃色，到 90% 變紅色。CPU 和 RAM 各看各的。
 - 只看 herdr 所在的這台電腦。目前的 space 在別台機器上時，顯示的還是這台。
 
-**怎麼讀數字**：c-sys 在背景開一個看不到視窗的 PowerShell（`sampler.ps1`），它每秒把數字寫進 `~/.config/herdr-app/c-sys/stats.json`，c-sys 讀那個檔。數字有變才重畫。
+**怎麼讀數字（macOS）**：每次跑一遍系統內建的 `iostat`、`vm_stat`，沒有一直開著的背景程式。herdr 視窗看不到時不讀。
+
+**怎麼讀數字（Windows）**：c-sys 在背景開一個看不到視窗的 PowerShell（`sampler.ps1`），它每秒把數字寫進 `~/.config/herdr-app/c-sys/stats.json`，c-sys 讀那個檔。數字有變才重畫。
 
 - 這個 PowerShell 佔約 90 MB 記憶體，CPU 用量在 12 核的電腦上量到每 20 秒約 16 毫秒。
 - 同時只會有一個，版面上放幾個 c-sys 都一樣。
@@ -310,7 +312,7 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 { "interval_ms": 500 }
 ```
 
-單位是毫秒，可以填 250 到 60000，不放這個檔就是 1000。存檔後幾秒內套用，不用重開 herdr。
+單位是毫秒，可以填 250 到 60000，不放這個檔就是 1000。macOS 以整秒為單位，不到 1 秒的當 1 秒。存檔後幾秒內套用，不用重開 herdr。
 
 ## 檔案總管右鍵開啟（Windows）
 
@@ -548,6 +550,17 @@ powershell -ExecutionPolicy Bypass -File mods\c-mods\install.ps1
 2. 寫 `config.json`，記下這個 repo 在哪（視窗上面的 GitHub 網址從這裡讀）。repo 搬家了就再跑一次。
 3. 把目前版面左下角（`sidebar-footer`）的 `workspace-chrome` 換成 `c-mods`，高度加一排。
 
+**手動安裝（macOS）：** 先換到自己的版面（見 c-pr 的手動安裝第 3 步）。
+
+1. 把 `mods/c-mods/` 裡的 `main.js`、`mod.json`、`jsconfig.json`、`mods.mjs`、`spinner.svg` 複製到 `~/.config/herdr-app/mods/c-mods/`。
+2. 在同一個資料夾建 `config.json`，寫這個 repo 的完整路徑，不能用 `~`：
+
+   ```json
+   { "repo": "/Users/me/dev/herdr-mods" }
+   ```
+
+3. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `sidebar-footer` 的 `"mod": "workspace-chrome"` 改成 `"mod": "c-mods"`，`px` 改成 97。
+
 要改回原本的樣子，把版面裡 `sidebar-footer` 的 `c-mods` 改回 `workspace-chrome`。
 
 ### c-md
@@ -572,7 +585,7 @@ powershell -ExecutionPolicy Bypass -File mods\c-note\install.ps1
 
 ### c-sys
 
-只能在 Windows 用。
+macOS 照下面的「手動安裝」。Windows：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File mods\c-sys\install.ps1
@@ -582,7 +595,7 @@ powershell -ExecutionPolicy Bypass -File mods\c-sys\install.ps1
 
 **手動安裝：**
 
-1. 把 `mods/c-sys/` 裡的 `main.js`、`mod.json`、`jsconfig.json`、`sampler.ps1` 複製到 `~/.config/herdr-app/mods/c-sys/`。
+1. 把 `mods/c-sys/` 裡的 `main.js`、`mod.json`、`jsconfig.json`、`sampler.ps1`（macOS 不用這個）複製到 `~/.config/herdr-app/mods/c-sys/`。
 2. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `"id": "status"` 那個區塊換成：
 
    ```json

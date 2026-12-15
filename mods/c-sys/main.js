@@ -9,7 +9,7 @@ const MIN_INTERVAL_MS = 250;
 const MAX_INTERVAL_MS = 60000;
 // The sampler ends itself 30 s after the last heartbeat (sampler.ps1).
 const HEARTBEAT_MS = 10000;
-// How long to wait for a started sampler's first reading before starting another.
+// How long to wait for a started sampler's first reading before starting another; on macOS, after a failed reading.
 const RESTART_MS = 15000;
 const WARN_PERCENT = 70;
 const HIGH_PERCENT = 90;
@@ -19,9 +19,27 @@ const CPU_WIDTH = 36;
 
 const win = (path) => path.replace(/\//g, "\\");
 
-// This computer's CPU and memory use, for a status bar row. Windows only.
-// Readings come from one hidden PowerShell (sampler.ps1) through a small file;
-// a process per reading takes over a second to start.
+// macOS: how often to look whether the last reading is done and the next can start.
+const MAC_TICK_MS = 250;
+// The second line of iostat covers the seconds just measured; the first one is since boot.
+const macReading = (seconds) => `/usr/sbin/iostat -n 0 -c 2 -w ${seconds}; /usr/bin/vm_stat; /usr/sbin/sysctl -n hw.memsize`;
+
+// { cpu, used, total } as in stats.json, or null. Used memory is what Activity Monitor adds up:
+// app memory (anonymous, not purgeable), wired and compressed.
+function parseMac(text) {
+  const lines = text.trim().split("\n");
+  const header = lines.findIndex((line) => /^\s*us\s+sy\s+id\b/.test(line));
+  const idle = Number(lines[header + 2]?.trim().split(/\s+/)[2]);
+  const pageSize = Number(/page size of (\d+) bytes/.exec(text)?.[1]);
+  const pages = (name) => Number(new RegExp(`^${name}:\\s+(\\d+)`, "m").exec(text)?.[1]);
+  const used = (pages("Anonymous pages") - pages("Pages purgeable") + pages("Pages wired down") + pages("Pages occupied by compressor")) * pageSize;
+  const total = Number(lines.at(-1));
+  return header >= 0 && [idle, used, total].every(Number.isFinite) ? { cpu: 100 - idle, used, total } : null;
+}
+
+// This computer's CPU and memory use, for a status bar row. Windows and macOS.
+// Windows: readings come from one hidden PowerShell (sampler.ps1) through a small file;
+// a process per reading takes over a second to start. macOS: the system's own small tools, one run per reading.
 export default class Sys extends View {
   init(_props, cx) {
     this.cpu = null;
@@ -34,6 +52,10 @@ export default class Sys extends View {
     if (checking()) return;
     cx.spawn(async (cx) => {
       this.interval = await this.readInterval();
+      if (appHome().startsWith("/")) {
+        cx.timer.every(MAC_TICK_MS, (cx) => this.tickMac(cx));
+        return;
+      }
       await mkdir(this.dir, { recursive: true });
       cx.timer.every(this.interval, (cx) => this.tick(cx));
       this.tick(cx);
@@ -67,19 +89,43 @@ export default class Sys extends View {
           this.started = now;
           this.startSampler();
         }
-        const cpu = fresh ? Math.round(stats.cpu) : null;
-        const ram = fresh ? `${(stats.used / GIB).toFixed(1)} / ${(stats.total / GIB).toFixed(1)} GB` : null;
-        // A redraw repaints the whole window: only when the shown text changes.
-        if (cpu !== this.cpu || ram !== this.ram) {
-          this.cpu = cpu;
-          this.ram = ram;
-          this.ramPercent = fresh ? (stats.used / stats.total) * 100 : 0;
-          cx.notify();
-        }
+        this.show(fresh ? stats : null, cx);
       } finally {
         this.busy = false;
       }
     });
+  }
+
+  // iostat itself waits out the interval, in whole seconds, so readings follow one another.
+  tickMac(cx) {
+    const view = window();
+    if (this.busy || view?.platform !== "macos" || !view.visible || Date.now() - this.started < RESTART_MS) return;
+    this.busy = true;
+    cx.spawn(async (cx) => {
+      let stats = null;
+      try {
+        const seconds = Math.max(1, Math.round(this.interval / 1000));
+        const r = await exec("/bin/sh", ["-c", macReading(seconds)], { timeout: seconds * 1000 + 10000 });
+        stats = parseMac(r.stdout);
+        if (!stats) console.log(`${ME}: can't read iostat, vm_stat: ${(r.stderr || r.stdout).trim()}`);
+      } catch (e) {
+        console.log(`${ME}: can't read iostat, vm_stat: ${e?.message ?? e}`);
+      }
+      if (!stats) this.started = Date.now();
+      this.show(stats, cx);
+      this.busy = false;
+    });
+  }
+
+  show(stats, cx) {
+    const cpu = stats ? Math.round(stats.cpu) : null;
+    const ram = stats ? `${(stats.used / GIB).toFixed(1)} / ${(stats.total / GIB).toFixed(1)} GB` : null;
+    // A redraw repaints the whole window: only when the shown text changes.
+    if (cpu === this.cpu && ram === this.ram) return;
+    this.cpu = cpu;
+    this.ram = ram;
+    this.ramPercent = stats ? (stats.used / stats.total) * 100 : 0;
+    cx.notify();
   }
 
   startSampler() {

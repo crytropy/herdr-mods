@@ -9,7 +9,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { theme, run, props, closeOverlay, exec, appHome, readTextFile, layout, updates, notify, checking, shared, setShared } from "herdr";
+import { theme, run, props, closeOverlay, exec, appHome, readTextFile, layout, updates, notify, checking, shared, setShared, window } from "herdr";
 
 const ME = "c-mods";
 // The mods with a newer copy in the repo, shared so the footer and the window agree:
@@ -19,6 +19,8 @@ const CHECK_MS = 30 * 60 * 1000;
 // An older c-mods shared bare names; they still count.
 const pending = () => (Array.isArray(shared(KEY_UPDATES)) ? shared(KEY_UPDATES) : []).map((u) => (typeof u === "string" ? { name: u } : u));
 const newerOf = (name) => pending().find((u) => u.name === name);
+// Not window().platform: window() is null while the app starts, when the footer already checks for updates.
+const WINDOWS = !appHome().startsWith("/");
 const win = (p) => p.replace(/\//g, "\\");
 
 function find(node, id) {
@@ -41,7 +43,7 @@ function blocks(node, name, out = []) {
 // The sidebar's rail goes by its width, as in workspace-chrome.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// config.json: { "repo": "D:\\...\\herdr-mods" }, written by install.ps1.
+// config.json: { "repo": "D:\\...\\herdr-mods" }, written by install.ps1 or by hand.
 async function repoPath() {
   const text = await readTextFile(`${appHome()}/mods/${ME}/config.json`).catch(() => null);
   try {
@@ -60,17 +62,27 @@ async function githubUrl(repo) {
   return m ? `https://github.com/${m[1]}/${m[2]}` : null;
 }
 
-async function script(args) {
-  const r = await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", win(`${appHome()}/mods/${ME}/mods.ps1`), "-AppHome", win(appHome()), ...args], { timeout: 60000 });
-  if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim().split("\n").pop() || "mods.ps1 failed");
+async function script(action, name = "", repo = "") {
+  const dir = `${appHome()}/mods/${ME}`;
+  const r = WINDOWS
+    ? await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", win(`${dir}/mods.ps1`), "-AppHome", win(appHome()), "-Action", action,
+      ...(name ? ["-Name", name] : []), ...(repo ? ["-Repo", win(repo)] : [])], { timeout: 60000 })
+    : await exec("node", [`${dir}/mods.mjs`, action, appHome(), name, repo], { timeout: 60000 });
+  if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim().split("\n").pop() || "the c-mods helper failed");
   return JSON.parse(r.stdout);
+}
+
+// A folder in the file manager, or a page in the browser.
+function openOutside(target) {
+  const opener = WINDOWS ? "explorer" : window()?.platform === "linux" ? "xdg-open" : "open";
+  return exec(opener, [target]).catch(() => null);
 }
 
 // Fetches the repo and asks which of your mods differ from its default branch.
 async function checkUpdates() {
   const repo = await repoPath();
   if (!repo) return;
-  setShared(KEY_UPDATES, await script(["-Action", "check", "-Repo", win(repo)]));
+  setShared(KEY_UPDATES, await script("check", "", repo));
 }
 
 // Errors `herdr-app status` reports, by mod name.
@@ -124,7 +136,7 @@ export default class Mods extends View {
     this.deleting = null; // the mod whose 刪除 was clicked once
     this.handle = cx.focus_handle();
     this.handle.focus();
-    // `herdr-app check` runs init for real; a PowerShell started here outlives the check.
+    // `herdr-app check` runs init for real; a helper started here outlives the check.
     if (checking()) return;
     cx.spawn(async (cx) => {
       this.github = await githubUrl(await repoPath());
@@ -138,7 +150,7 @@ export default class Mods extends View {
     this.loading = true;
     cx.spawn(async (cx) => {
       try {
-        this.list = await script(["-Action", "list"]);
+        this.list = await script("list");
         this.errs = await errors(this.list.map((m) => m.name));
         this.error = null;
       } catch (e) {
@@ -172,7 +184,7 @@ export default class Mods extends View {
       const done = [];
       for (const n of names) {
         try {
-          await script(["-Action", "update", "-Name", n, "-Repo", win(repo ?? "")]);
+          await script("update", n, repo ?? "");
           done.push(n);
         } catch (e) {
           notify({ title: `${n} 沒有更新`, body: String(e?.message ?? e), level: "error" });
@@ -193,7 +205,7 @@ export default class Mods extends View {
       try {
         // Hide its blocks first, so the layout never shows a missing mod.
         if (action !== "start") for (const b of blocks(layout(), m.name)) if (!b.hidden) run("layout.hide", { id: b.id });
-        await script(["-Action", action, "-Name", m.name]);
+        await script(action, m.name);
         if (action === "start") for (const b of blocks(layout(), m.name)) if (b.hidden) run("layout.show", { id: b.id });
         notify({ title: `${m.name} ${action === "stop" ? "已停止" : action === "start" ? "已啟用" : "已刪除"}`, level: "success" });
       } catch (e) {
@@ -246,7 +258,7 @@ export default class Mods extends View {
           : this.button(t, `d-${m.name}`, "刪除", (_e, cx) => { this.deleting = m.name; cx.notify(); }));
       }
     }
-    actions.push(this.button(t, `f-${m.name}`, "開啟路徑", () => exec("explorer", [win(m.path)]).catch(() => null)));
+    actions.push(this.button(t, `f-${m.name}`, "開啟路徑", () => openOutside(m.path)));
     // Stopping or deleting c-mods would take away the Mods row that opens this window.
     if (self) actions.push(div().flex_none().px(10).text_size(12.5).text_color(t.dim).child("無法刪除"));
     return h_flex().id(`m-${m.name}`).w_full().gap(14).py(10).items_center().when(!self, (el) => el.border_b(1).border_color(t.border))
@@ -276,7 +288,7 @@ export default class Mods extends View {
         .child(this.button(t, "reload", "重新整理", (_e, cx) => { this.load(cx); this.check(cx); })))
       .when(Boolean(this.github), (el) => el.child(h_flex().pt(4).child(div().id("github").text_size(12.5).text_color(t.dim).cursor_pointer()
         .hover((s) => s.text_color(t.accent))
-        .on_click(() => exec("explorer", [this.github]).catch(() => null))
+        .on_click(() => openOutside(this.github))
         .child(this.github))))
       .when(Boolean(this.error), (el) => el.child(div().pt(10).text_size(12.5).text_color(t.blocked).child(this.error)))
       .child(div().pt(10)
