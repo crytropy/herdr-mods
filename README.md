@@ -260,7 +260,7 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 - 只有檔名的（`plan.md`）。
 - 有些磁碟機的路徑。在作者的電腦上，C 槽的都點不到（`C:/Users/...`、`C:/ProgramData/...`），D 槽的可以，跟終端機在哪個槽無關。
 
-點不到的話，前面加 `file:///`，寫成 `file:///C:/Users/me/notes.md` 就點得到。要 Claude 給你路徑時都這樣寫，可以在 `CLAUDE.md` 交代它。
+點不到的話，前面加 `file:///`，寫成 `file:///C:/Users/me/notes.md` 就點得到。路徑裡有空格的話，空格要寫成 `%20`，例如 `file:///D:/My%20Project/notes.md`，不然還是點不到；中文照寫就好。要 Claude 給你路徑時都這樣寫，可以在 `CLAUDE.md` 交代它。
 
 ## c-note：筆記本
 
