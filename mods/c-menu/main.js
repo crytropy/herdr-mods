@@ -1,15 +1,18 @@
 // c-menu: a copy of Herdr 0.1.18's built-in `menu` mod (Apache-2.0), opened by c-spaces.
 // Changed: a space's menu has「討論（k-chat）」, which opens the k-chat window on that space,
-// and「恢復對話」, which reopens the last Claude chat there in a new tab.
+// 「恢復對話」, which reopens the last Claude chat there in a new tab, and「換圖示」, which
+// opens this mod again as a dialog (props.tab "icon", see icon.js).
 //
 // Context menus (Herdr's items). Opened as a popup with
 // props { tab: "pane" | "tab" | "space" | "global", target }.
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
-// a command "worktree" opens the worktree dialog instead, "k-chat" the k-chat window.
+// a command "worktree" opens the worktree dialog instead, "k-chat" the k-chat window,
+// "icon" the icon dialog.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes, exec } from "herdr";
+import { IconForm } from "./icon.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -74,6 +77,7 @@ function items(p, git) {
     case "space":
       return [
         ["Rename", "space.rename", { id: tg.id }],
+        ["換圖示", "icon", { id: tg.id }],
         ["討論（k-chat）", "k-chat", { space: tg.id }],
         // A new tab there runs `claude --continue`: the last Claude chat in its folder comes back.
         ["恢復對話", "tab.new", resume(tg.id)],
@@ -94,7 +98,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : args?.argv?.[1] === "--continue" ? "clock" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "k-chat" ? "layers" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : args?.argv?.[1] === "--continue" ? "clock" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "k-chat" ? "layers" : command === "icon" ? "square" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 
@@ -108,6 +112,10 @@ function shortcut(name, args) {
 
 export default class Menu extends View {
   init(_props, cx) {
+    if (props()?.tab === "icon") {
+      this.icon = new IconForm(cx);
+      return;
+    }
     this.at = 0;
     this.git = null;
     this.handle = cx.focus_handle();
@@ -122,6 +130,10 @@ export default class Menu extends View {
       });
   }
 
+  close() {
+    this.icon?.release();
+  }
+
   choose(i, cx) {
     const it = items(props(), this.git)[i];
     if (!it) return;
@@ -129,10 +141,12 @@ export default class Menu extends View {
     if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     // k-chat's own mod.json overlay size; props.space makes that space the main one.
     else if (it[1] === "k-chat") openOverlay({ mod: "k-chat", kind: "window", width: 780, height: 0.86, props: it[2] });
+    else if (it[1] === "icon") openOverlay({ mod: "c-menu", kind: "dialog", width: 360, height: 262, props: { tab: "icon", target: it[2] } });
     else run(it[1], it[2]);
   }
 
   render(cx) {
+    if (this.icon) return this.icon.render();
     const t = theme();
     const list = items(props(), this.git);
     return v_flex()
