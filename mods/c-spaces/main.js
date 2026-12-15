@@ -304,7 +304,7 @@ export default class Spaces extends View {
 
   menu(w) {
     // A popup is as tall as its items; height is only the most.
-    openOverlay({ mod: "c-menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
+    openOverlay({ mod: "c-menu", kind: "popup", width: 200, height: 300, props: { tab: "space", target: { id: w.id } } });
   }
 
   orderingDue(now) {
@@ -492,6 +492,10 @@ export default class Spaces extends View {
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
     const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+    // Its own text, set with c-menu's「換圖示」. Two wide characters need smaller type.
+    const mark = shared("space.marks")?.[w.id];
+    const text = mark?.text ?? spaceAvatar(w.name);
+    const size = [...text].length === 2 && !EMOJI.test(text) ? (/[^\x00-\xff]/.test(text) ? 8 : 9.5) : 10.5;
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -542,8 +546,8 @@ export default class Spaces extends View {
         h_flex()
           .gap(9)
           .items_center()
-          .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
+          .when(Boolean(tree), el => el.pl(22).when(!mark, el => el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim))))
+          .when(!tree || Boolean(mark), el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(size).font_bold().text_color("#ffffff").child(text)))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
           .when((w.tabs ?? []).some(c => c.settled), el => el.child(div().size(7).flex_none().rounded(4).bg(t.done ?? t.accent)))
@@ -582,7 +586,14 @@ export default class Spaces extends View {
     const ids = new Set(sp.map(p => p.id));
     const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
     let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
+    // A color picked in「換圖示」wins, and comes back here after its machine was away.
+    const marks = shared("space.marks") ?? {};
     for (const p of sp) {
+      const own = marks[p.id]?.color;
+      if (own && kept[p.id] !== own) {
+        kept[p.id] = own;
+        changed = true;
+      }
       if (kept[p.id] || p.name === "~") continue;
       const uses = c => Object.values(kept).filter(v => v === c).length;
       kept[p.id] = palette.reduce((best, c) => uses(c) < uses(best) ? c : best);
