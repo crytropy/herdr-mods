@@ -141,7 +141,7 @@ export default class Menu extends View {
     if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     // k-chat's own mod.json overlay size; props.space makes that space the main one.
     else if (it[1] === "k-chat") openOverlay({ mod: "k-chat", kind: "window", width: 780, height: 0.86, props: it[2] });
-    else if (it[1] === "icon") openOverlay({ mod: "c-menu", kind: "dialog", width: 360, height: 262, props: { tab: "icon", target: it[2] } });
+    else if (it[1] === "icon") openOverlay({ mod: "c-menu", kind: "dialog", width: 360, height: 296, props: { tab: "icon", target: it[2] } });
     else run(it[1], it[2]);
   }
 
