@@ -8,6 +8,8 @@ import { props, closeOverlay, theme, spaces, shared, setShared } from "herdr";
 
 // The same colors c-spaces draws.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+// More to pick from, far from those and from each other: red, yellow, brown, navy, dark green, gray.
+const MORE = ["#d62f2f", "#c9a200", "#85532f", "#2b3a9c", "#1f5c38", "#737a86"];
 
 // A whole leading emoji (the rule c-spaces uses for names).
 const EMOJI = /^(?:[#*0-9]️?⃣|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=️)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))️?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:‍\p{Extended_Pictographic}️?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}‍])/u;
@@ -66,9 +68,9 @@ export class IconForm {
       .child(label("1～2 個字，或一個 emoji。清空就用回原本的"))
       .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(t.accent).bg(t.background).text_size(12.8).text_color(t.foreground))
       .child(label("顏色"))
-      .child(h_flex().gap(10).children(Object.keys(MARK).map((c) =>
+      .child(v_flex().gap(8).children([Object.keys(MARK), MORE].map((row) => h_flex().gap(10).children(row.map((c) =>
         div().id(`icon-color-${c}`).size(26).rounded(7).border_2().border_color(c === color ? t.foreground : t.popover)
-          .bg(MARK[c]).cursor_pointer().on_click((_e, cx) => { this.color = c; this.input.focus(); cx.notify(); }))))
+          .bg(fill(c)).cursor_pointer().on_click((_e, cx) => { this.color = c; this.input.focus(); cx.notify(); }))))))
       .child(h_flex().pt(20).gap(8).justify_end()
         .child(button("icon-cancel", "取消", false, () => closeOverlay(props().overlay)))
         .child(button("icon-save", "儲存", true, () => this.save())));
