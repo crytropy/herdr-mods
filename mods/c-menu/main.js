@@ -1,17 +1,18 @@
 // c-menu: a copy of Herdr 0.1.18's built-in `menu` mod (Apache-2.0), opened by c-spaces.
 // Changed: a space's menu has「討論（k-chat）」, which opens the k-chat window on that space,
-// 「恢復對話」, which reopens the last Claude chat there in a new tab, and「換圖示」, which
+// 「恢復對話」, which reopens the last Claude chat there in a new tab,「開啟 GitHub」, which opens its
+// repo's page in the browser (only when origin is on GitHub), and「換圖示」, which
 // opens this mod again as a dialog (props.tab "icon", see icon.js).
 //
 // Context menus (Herdr's items). Opened as a popup with
 // props { tab: "pane" | "tab" | "space" | "global", target }.
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
 // a command "worktree" opens the worktree dialog instead, "k-chat" the k-chat window,
-// "icon" the icon dialog.
+// "icon" the icon dialog, "github" a page in the browser.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes, exec } from "herdr";
+import { run, props, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes, exec, window } from "herdr";
 import { IconForm } from "./icon.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -28,13 +29,28 @@ async function checkout(folder, on) {
   return common.stdout.trim() === `${top.stdout.trim()}/.git` ? "main" : "linked";
 }
 
+// The GitHub page of a folder's repo, from its origin remote; null when it isn't on GitHub.
+async function githubUrl(folder, on) {
+  const r = await exec("git", ["remote", "get-url", "origin"], { cwd: folder, on });
+  const m = r.code === 0 && /github\.com[:/]([^/]+)\/([^/]+?)(\.git)?\/?$/.exec(r.stdout.trim());
+  return m ? `https://github.com/${m[1]}/${m[2]}` : null;
+}
+
+// Always on this computer, also for a space on another machine.
+function openUrl(url) {
+  const p = window()?.platform;
+  const [cmd, args] = p === "windows" ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+    : p === "macos" ? ["open", [url]] : ["xdg-open", [url]];
+  exec(cmd, args).catch(() => null);
+}
+
 function resume(id) {
   const space = spaces().find((s) => s.id === id);
   const folder = space && place(space);
   return { space: id, ...(folder ? { folder } : {}), argv: ["claude", "--continue"] };
 }
 
-function items(p, git) {
+function items(p, git, github) {
   p = p ?? {};
   const tg = p.target ?? {};
   switch (p.tab) {
@@ -81,6 +97,7 @@ function items(p, git) {
         ["討論（k-chat）", "k-chat", { space: tg.id }],
         // A new tab there runs `claude --continue`: the last Claude chat in its folder comes back.
         ["恢復對話", "tab.new", resume(tg.id)],
+        ...(github ? [["開啟 GitHub", "github", { url: github }]] : []),
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ["Close", "space.close", { id: tg.id }],
@@ -98,6 +115,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
+  if (command === "github") return "icons/gh.svg";
   const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : args?.argv?.[1] === "--continue" ? "clock" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "k-chat" ? "layers" : command === "icon" ? "square" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
@@ -118,6 +136,7 @@ export default class Menu extends View {
     }
     this.at = 0;
     this.git = null;
+    this.github = null;
     this.handle = cx.focus_handle();
     this.handle.focus();
     const p = props();
@@ -125,7 +144,10 @@ export default class Menu extends View {
     const folder = space && place(space);
     if (folder)
       cx.spawn(async (cx) => {
-        this.git = await checkout(folder, space.machine).catch(() => null);
+        [this.git, this.github] = await Promise.all([
+          checkout(folder, space.machine).catch(() => null),
+          githubUrl(folder, space.machine).catch(() => null),
+        ]);
         cx.notify();
       });
   }
@@ -135,20 +157,21 @@ export default class Menu extends View {
   }
 
   choose(i, cx) {
-    const it = items(props(), this.git)[i];
+    const it = items(props(), this.git, this.github)[i];
     if (!it) return;
     closeOverlay(props()?.overlay);
     if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     // k-chat's own mod.json overlay size; props.space makes that space the main one.
     else if (it[1] === "k-chat") openOverlay({ mod: "k-chat", kind: "window", width: 780, height: 0.86, props: it[2] });
     else if (it[1] === "icon") openOverlay({ mod: "c-menu", kind: "dialog", width: 360, height: 296, props: { tab: "icon", target: it[2] } });
+    else if (it[1] === "github") openUrl(it[2].url);
     else run(it[1], it[2]);
   }
 
   render(cx) {
     if (this.icon) return this.icon.render();
     const t = theme();
-    const list = items(props(), this.git);
+    const list = items(props(), this.git, this.github);
     return v_flex()
       .id("menu")
       .track_focus(this.handle)
