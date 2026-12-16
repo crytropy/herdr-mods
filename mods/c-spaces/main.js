@@ -304,7 +304,7 @@ export default class Spaces extends View {
 
   menu(w) {
     // A popup is as tall as its items; height is only the most.
-    openOverlay({ mod: "c-menu", kind: "popup", width: 200, height: 300, props: { tab: "space", target: { id: w.id } } });
+    openOverlay({ mod: "c-menu", kind: "popup", width: 200, height: 340, props: { tab: "space", target: { id: w.id } } });
   }
 
   orderingDue(now) {

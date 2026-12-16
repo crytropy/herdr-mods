@@ -148,6 +148,8 @@ herdr 分頁上的 X 會關掉分頁，裡面的終端機和 Claude session 一�
 
 在左邊的 space 上按右鍵，跳出的選單是 `c-menu`，從 herdr 0.1.18 內建的 `menu` clone 來的。它多了一項「討論（k-chat）」：打開 k-chat 視窗，以那個 space 當主 space。沒裝 k-chat 的話，點了沒有反應。還有一項「恢復對話」：在那個 space 開一個新分頁，在它的資料夾跑 `claude --continue`，接回那裡最後一次的 Claude 對話。不小心按兩次 `Ctrl+C` 關掉 Claude 時，用它最快。
 
+選單裡的「開啟 GitHub」用瀏覽器打開那個 space 的 repo 在 GitHub 的頁面（看 `origin`）。不是 git 資料夾，或 `origin` 不在 GitHub，就沒有這一項。別台機器的 space 也能用，頁面開在這台電腦。
+
 選單裡的「換圖示」可以換 space 前面那個方塊：打 1～2 個字或一個 emoji，也能選顏色，space 的名字不變。清空文字就用回名字的第一個字。別台機器的 space 也能換。圖示只記在這台電腦（`shared.json` 的 `space.marks`），機器斷線再連回來還在。側邊欄縮成窄條時只顯示編號，不顯示圖示。
 
 c-menu 跟著 c-tabs 的安裝程式一起裝。
