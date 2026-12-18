@@ -7,17 +7,11 @@ import { readTextFile, writeTextFile, watchFolder, pickFiles, theme, settings, p
 const base = (p) => p.split(/[\\/]/).pop();
 const folder = (p) => p.replace(/[\\/][^\\/]*$/, "") || p;
 
-// 檔案在別台機器或 docker 裡（on 是 herdr 的 machine 名字）：本機讀不到，改用 hc 去那台讀寫。
-// 找不到檔案回 null，跟 readTextFile 一樣。
-async function readOn(on, file) {
-  const r = await hc(["file", "read", "--on", on, file]);
-  if (r.code === 0) return r.stdout;
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
-  if (/"not_found"/.test(out)) return null;
-  throw new Error(out.trim() || `hc 結束代碼 ${r.code}`);
-}
+// 檔案在別台機器或 docker 裡（on 是 herdr 的 machine 名字）：去那台讀。找不到檔案回 null。
+const readOn = (on, file) => readTextFile(file, { on });
 
-// 跟 writeTextFile 一樣：磁碟上不是 expected 就不寫。hc 沒有這種檢查，所以先讀一次比對，
+// writeTextFile 只能寫這台，別台用 hc。跟 writeTextFile 一樣：磁碟上不是 expected 就不寫。
+// hc 沒有這種檢查，所以先讀一次比對，
 // 再用 edit 把整份舊內容換成新的（舊內容不在了 edit 也會失敗）。
 async function writeOn(on, file, value, expected) {
   if ((await readOn(on, file)) !== expected) throw new Error("changed");

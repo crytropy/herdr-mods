@@ -6,19 +6,35 @@ const KEY = "c-md.panes";   // { 窗格 id: { file, on } }，用來找已經開�
 const norm = (p) => p.replace(/\\/g, "/").toLowerCase();
 
 // 路徑是那個終端機看到的，終端機可能在別台機器或 docker 裡（herdr 叫它 machine）。
-// 遠端的終端機 id 前面有「machine/」；沒有的話看所在 space 的 machine（跟 c-tabs 一樣）。
-function machineOf(click, all) {
-  const terminal = click.source.terminal ?? all.find((p) => p.pane === click.source.pane)?.terminal ?? "";
+function machineOf(click) {
+  if (click.source.machine !== undefined) return click.source.machine;
+  const terminal = click.source.terminal ?? "";
   if (terminal.includes("/")) return terminal.split("/")[0];
   return spaces().find((s) => s.active)?.machine ?? null;
 }
 
+// herdr 只幫這台上找得到的檔案填 link.path；別台的檔案 path 是 null，要從原文 raw 自己拆。
+function pathOf(link, cwd) {
+  if (link.path) return link.path;
+  let p = (link.raw ?? "").trim();
+  if (/^file:/i.test(p)) {
+    p = p.replace(/^file:\/\/[^/]*/i, "");   // file:///x 和 file://主機/x 都變成 /x
+    try { p = decodeURIComponent(p); } catch {}
+    if (/^\/[A-Za-z]:\//.test(p)) p = p.slice(1);   // /C:/x → C:/x
+  } else {
+    p = p.replace(/(#L\d+(-L?\d+)?|:\d+(-\d+)?(:\d+)?)$/, "");   // 去掉 :12、:12:3、#L5 這種行號
+  }
+  if (!p) return null;
+  if (!/^(\/|~|[A-Za-z]:[\\/])/.test(p) && cwd) p = `${cwd.replace(/[\\/]$/, "")}/${p}`;
+  return p;
+}
+
 export function handleLink(click) {
-  const path = click.link.kind === "file" ? click.link.path : null;
+  const path = click.link.kind === "file" ? pathOf(click.link, click.source.cwd) : null;
   if (!path) return "pass";
 
   const all = panes();
-  const on = machineOf(click, all);
+  const on = machineOf(click);
   const known = {};
   // 窗格關掉了就從清單拿掉。舊版存的是字串，當成本機的。
   for (const [id, v] of Object.entries(shared(KEY) ?? {})) {
