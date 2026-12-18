@@ -2,10 +2,29 @@
 // 檔案路徑由 props().file 給（link.js 開窗格時放進去）；沒給就顯示「選檔案」。
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
-import { readTextFile, writeTextFile, watchFolder, pickFiles, theme, settings, props } from "herdr";
+import { readTextFile, writeTextFile, watchFolder, pickFiles, theme, settings, props, hc } from "herdr";
 
 const base = (p) => p.split(/[\\/]/).pop();
 const folder = (p) => p.replace(/[\\/][^\\/]*$/, "") || p;
+
+// 檔案在別台機器或 docker 裡（on 是 herdr 的 machine 名字）：本機讀不到，改用 hc 去那台讀寫。
+// 找不到檔案回 null，跟 readTextFile 一樣。
+async function readOn(on, file) {
+  const r = await hc(["file", "read", "--on", on, file]);
+  if (r.code === 0) return r.stdout;
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  if (/"not_found"/.test(out)) return null;
+  throw new Error(out.trim() || `hc 結束代碼 ${r.code}`);
+}
+
+// 跟 writeTextFile 一樣：磁碟上不是 expected 就不寫。hc 沒有這種檢查，所以先讀一次比對，
+// 再用 edit 把整份舊內容換成新的（舊內容不在了 edit 也會失敗）。
+async function writeOn(on, file, value, expected) {
+  if ((await readOn(on, file)) !== expected) throw new Error("changed");
+  if (expected === "") throw new Error("empty");
+  const r = await hc(["file", "edit", "--on", on, "--old", expected, "--new", value, file]);
+  if (r.code !== 0) throw new Error("changed");
+}
 
 // herdr 0.1.21 在 inline code 裡剛好從開頭空白處折行會當掉（c-issue 同樣的修法）。
 // 只改顯示用的那份，檔案本身不動。
@@ -24,6 +43,7 @@ function tidy(md) {
 export default class Markdown extends View {
   init(_props, cx) {
     this.file = props()?.file ?? null;
+    this.on = props()?.on ?? null;   // 檔案在哪台機器；null 是這台
     this.text = null;      // 磁碟上最後讀到的內容
     this.base = null;      // 編輯器是從哪一版改起的（存檔時拿來確認沒人動過）
     this.editor = null;
@@ -37,6 +57,17 @@ export default class Markdown extends View {
   open(cx) {
     this.reload(cx);
     const file = this.file;
+    if (this.on) {
+      // 別台機器的資料夾監看不了，每 2 秒讀一次。
+      cx.spawn(async (cx) => {
+        for (;;) {
+          await cx.sleep(2000);
+          if (this.closed || this.file !== file) return;
+          await this.reload(cx);
+        }
+      });
+      return;
+    }
     cx.spawn(async (cx) => {
       for (;;) {
         if (this.file !== file) return;
@@ -54,7 +85,7 @@ export default class Markdown extends View {
   async reload(cx) {
     const file = this.file;
     let text;
-    try { text = await readTextFile(file); }
+    try { text = this.on ? await readOn(this.on, file) : await readTextFile(file); }
     catch (e) { this.error = `讀不到檔案：${e}`; cx.notify(); return; }
     if (this.file !== file) return;
     if (text === null) { this.error = "找不到這個檔案（可能被刪掉或改名了）"; cx.notify(); return; }
@@ -90,16 +121,19 @@ export default class Markdown extends View {
 
   save(cx) {
     if (!this.editor || !this.dirty) return;
-    const value = this.editor.value(), file = this.file;
+    const value = this.editor.value(), file = this.file, on = this.on;
     cx.spawn(async (cx) => {
       try {
         // expected 是開始改時的內容：外面改過的話磁碟上已經不一樣，herdr 會擋下來，不會蓋掉別人的。
-        await writeTextFile(file, value, this.base);
+        if (on) await writeOn(on, file, value, this.base);
+        else await writeTextFile(file, value, this.base);
         this.text = this.base = value;
         this.dirty = this.editor.value() !== value;
         this.note = "已儲存";
-      } catch {
-        this.note = "沒存成：檔案在外面被改過了，先「重新載入」";
+      } catch (e) {
+        this.note = on && e?.message === "empty" ? `沒存成：${on} 上的空檔案沒辦法從這裡存`
+          : on && e?.message !== "changed" ? `沒存成：${e?.message ?? e}`
+          : "沒存成：檔案在外面被改過了，先「重新載入」";
       }
       cx.notify();
     });
@@ -123,6 +157,7 @@ export default class Markdown extends View {
       this.editor?.release();
       this.editor = null; this.text = this.base = null; this.dirty = false; this.note = null; this.mode = "read";
       this.file = files[0];
+      this.on = null;
       this.open(cx);
       cx.notify();
     });
@@ -145,7 +180,7 @@ export default class Markdown extends View {
 
     const bar = h_flex().h(36).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border)
       .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium()
-        .child((this.file ? base(this.file) : "Markdown") + (this.dirty ? " ●" : "")))
+        .child((this.file ? base(this.file) : "Markdown") + (this.on ? ` · ${this.on}` : "") + (this.dirty ? " ●" : "")))
       .when(Boolean(this.note), (el) => el.child(div().text_size(11.5).text_color(t.dim).truncate().child(this.note)))
       .when(Boolean(this.file), (el) => el
         .when(this.dirty, (el) => el
@@ -181,6 +216,7 @@ export default class Markdown extends View {
   }
 
   close() {
+    this.closed = true;
     this.watch?.cancel();
     this.editor?.release();
   }
