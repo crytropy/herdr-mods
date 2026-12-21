@@ -303,7 +303,7 @@ export default class Agents extends View {
 
     // Under a space header a row reads its detail: a tab someone named or the
     // agent's own title, never an automatic tab number unless two rows would
-    // otherwise read the same. Elsewhere it reads its space.
+    // otherwise read the same. Elsewhere it reads its space, the detail below it.
     // Read the pane snapshot once: every host read copies the whole list into JS.
     const leads = leadPanes(panes());
     const tabs = new Map(spaces().flatMap(s => s.tabs).map(tab => [tab.id, tab]));
@@ -367,10 +367,11 @@ export default class Agents extends View {
       // Without a space header above (priority, pinned) the row names its space.
       const full = byPriority || isPinned;
       const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+      const below = full && more && more !== name ? more : null;
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
-        .h(30)
+        .h(below ? 46 : 30)
         .flex_none()
         .rounded(8)
         .items_center()
@@ -390,10 +391,9 @@ export default class Agents extends View {
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
           })).child(mark)))
-        .child(h_flex().flex_1().min_w(0).gap(5).items_center()
-          .child(div().min_w(0).max_w(200).truncate().text_color(color ? color + (idle ? "99" : "") : idle ? t.muted : t.foreground).child(name))
-          // Its number for `hc send`; the badge already names the machine.
-          .child(div().flex_none().text_size(11).text_color(t.dim).child(a.address.split("/").at(-1))))
+        .child(v_flex().flex_1().min_w(0)
+          .child(div().w_full().truncate().text_color(color ? color + (idle ? "99" : "") : idle ? t.muted : t.foreground).child(name))
+          .when(Boolean(below), el => el.child(div().w_full().truncate().text_size(11).text_color(t.dim).child(below))))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
         .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
