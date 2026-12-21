@@ -438,6 +438,8 @@ skillshare 看到面板被改過，會擋下更新。所以更新面板要三步
 
 skillshare 主程式自己印的訊息，還有送給 agent 的話，都留英文。
 
+順便把面板打開時的自動重讀從每 20 秒改成每 5 分鐘。打開面板、換 space、做完動作時還是會馬上重讀。
+
 ## 版號
 
 每個 mod 有自己的版號，寫在 `mods/<名稱>/mod.json` 的 `version`，照[語意化版本 2.0.0（SemVer）](https://semver.org/lang/zh-TW/)：
