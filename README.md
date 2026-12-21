@@ -41,6 +41,7 @@
 | 名稱 | 功能 |
 |---|---|
 | [herdr-open.vbs](#檔案總管右鍵開啟windows) | 檔案總管右鍵選單「在 herdr 開啟」的範例腳本，用那個資料夾開一個新 space。 |
+| [skillshare-zh](#skillshare-面板中文化) | 把 skillshare 的 herdr 面板翻成中文，更新面板後可以再翻一次。 |
 
 ## c-pr：GitHub PR 面板
 
@@ -417,6 +418,25 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $
 ```
 
 再刪掉 `clip-owner-fix.ps1`。
+
+## skillshare 面板中文化
+
+[skillshare](https://github.com/runkids/skillshare) 的 herdr 面板只有英文。[`tools/skillshare-zh/`](tools/skillshare-zh/) 把它翻成中文，對照的是 0.38.8 版。需要 Node.js。
+
+```powershell
+node tools\skillshare-zh\apply.mjs          # 翻成中文
+node tools\skillshare-zh\apply.mjs --undo   # 換回英文
+```
+
+skillshare 看到面板被改過，會擋下更新。所以更新面板要三步，不要直接按面板上的「更新面板」：
+
+1. `node tools\skillshare-zh\apply.mjs --undo`
+2. `skillshare plugin update skillshare -g`
+3. `node tools\skillshare-zh\apply.mjs`
+
+新版改了字的話，第 3 步會列出對不到的句子，什麼都不改。照新的英文改 [`zh.txt`](tools/skillshare-zh/zh.txt) 再跑一次，或加 `--force` 讓那幾句留英文。
+
+skillshare 主程式自己印的訊息，還有送給 agent 的話，都留英文。
 
 ## 版號
 

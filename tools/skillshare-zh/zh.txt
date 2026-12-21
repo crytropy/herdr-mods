@@ -1,0 +1,330 @@
+@@ model.js
+[["skills", "Skills"], ["agents", "Agents"], ["mcp", "MCP"], ["plugins", "Plugins"], ["hooks", "Hooks"], ["extras", "Extras"]] ⇒ [["skills", "技能"], ["agents", "代理"], ["mcp", "MCP"], ["plugins", "外掛"], ["hooks", "Hooks"], ["extras", "其他"]]
+export const SCOPES = [["all", "All"], ["project", "Project"], ["global", "Global"]]; ⇒ export const SCOPES = [["all", "全部"], ["project", "專案"], ["global", "全域"]]; export const zhScope = (s) => ({ project: "專案", global: "全域" }[s] ?? s); const UNITS = { target: "個目標", resource: "項資源", extra: "個其他項目", file: "個檔案", skill: "個技能", agent: "個代理", error: "個錯誤", warning: "個警告", commit: "個提交", line: "行", other: "個其他目標", "uncommitted change": "個未提交的改動" }; export const zhPlural = (n, word) => `${n} ${UNITS[word] ?? word}`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`; ⇒ const plural = zhPlural;
+list.map((x) => x.name).join(" and ") : `${list[0].name}, ${list[1].name} and ${list.length - 2} more` ⇒ list.map((x) => x.name).join("、") : `${list[0].name}、${list[1].name} 和另外 ${list.length - 2} 個`
+`${what} exited with ${r?.code}` ⇒ `${what} 失敗，代碼 ${r?.code}`
+"Source · checking…" ⇒ "來源 · 檢查中…"
+"Source · could not be read" ⇒ "來源 · 讀不到"
+"Source · not a git repository" ⇒ "來源 · 不是 git 倉庫"
+parts.push(`${git.files.length} uncommitted`) ⇒ parts.push(`${git.files.length} 個未提交`)
+parts.push("no remote") ⇒ parts.push("沒有遠端")
+`Source · ${parts.length ? parts.join(" · ") : "up to date"}` ⇒ `來源 · ${parts.length ? parts.join(" · ") : "已是最新"}`
+headline: "Reading skillshare", sub: "one moment" ⇒ headline: "正在讀取 skillshare", sub: "請稍等"
+"skillshare could not be read" ⇒ "讀不到 skillshare"
+lag.length ? `Syncing ${plural(lag.length, "target")}` : "Syncing", sub: lag.length ? andMore(lag) : "every target" ⇒ lag.length ? `正在同步 ${plural(lag.length, "target")}` : "同步中", sub: lag.length ? andMore(lag) : "所有目標"
+headline: "Reading skillshare", sub: `Still reading ${reading.join(", ")} · other resources are available` ⇒ headline: "正在讀取 skillshare", sub: `還在讀 ${reading.join("、")} · 其他的可以先看`
+"Some sync states are unconfirmed" ⇒ "有些同步狀態還不確定"
+"Available resources are shown below" ⇒ "讀得到的列在下面"
+`${plural(lag.length, "target")} need${lag.length === 1 ? "s" : ""} a sync` : `${plural(pending, "resource")} to sync` ⇒ `${plural(lag.length, "target")}需要同步` : `${plural(pending, "resource")}待同步`
+`${plural(pending, "resource")} waiting${lag.length ? ` for ${andMore(lag)}` : ""}` : `waiting on ${andMore(lag)}` ⇒ `${plural(pending, "resource")}在等${lag.length ? `：${andMore(lag)}` : ""}` : `在等 ${andMore(lag)}`
+`${plural(broken, "extra")} need${broken === 1 ? "s" : ""} a look` ⇒ `${plural(broken, "extra")}要看一下`
+"its source is missing, so a sync can't fix it" : "their sources are missing, so a sync can't fix them" ⇒ "來源不見了，同步也修不好" : "來源不見了，同步也修不好"
+"Everything is in sync" ⇒ "全部都同步好了"
+`↓${git.behind} behind` ⇒ `↓${git.behind} 落後`
+`${dirty} uncommitted` ⇒ `${dirty} 個未提交`
+`↑${git.ahead} to push` ⇒ `↑${git.ahead} 待推送`
+.join(" · ") || "up to date" ⇒ .join(" · ") || "已是最新"
+` · +${waits.length - max} more` ⇒ ` · 還有 ${waits.length - max} 個`
+`tracked repo ${s.repoName}` ⇒ `追蹤的倉庫 ${s.repoName}`
+: "local"), ⇒ : "本機"),
+shortSource(a.source) || "local" ⇒ shortSource(a.source) || "本機"
+src: "MCP server" ⇒ src: "MCP 伺服器"
+?? "") || "plugin", ⇒ ?? "") || "外掛",
+`pending in ${pending.join(", ")}` ⇒ `待處理：${pending.join(", ")}`
+.replace(/^pending in /, "") ⇒ .replace(/^待處理：/, "")
+a ?? "pending" ⇒ a ?? "待處理"
+name: "Hook status", label: "Hook status" ⇒ name: "Hook status", label: "Hook 狀態"
+|| "no agents" ⇒ || "沒有代理"
+"in sync" ⇒ "已同步"
+gone ? "source missing" ⇒ gone ? "來源不見了"
+src: "memory note" ⇒ src: "記憶筆記"
+doing("updating", ⇒ doing("更新中",
+doing("syncing", ⇒ doing("同步中",
+`${item.scope} · ` ⇒ `${zhScope(item.scope)} · `
+if (item.notice) return item.scope; ⇒ if (item.notice) return zhScope(item.scope);
+{ update: "update available", missing: "new", sync: "changed", unknown: "sync status unknown" } ⇒ { update: "有更新", missing: "新的", sync: "有改動", unknown: "同步狀態不明" }
+`${pre}disabled` ⇒ `${pre}已停用`
+`${pre}inactive on an agent` ⇒ `${pre}在某個代理上沒作用`
+`${pre}${n} ${item.kind === "mcp" ? "target" : "agent"}${n === 1 ? "" : "s"}` ⇒ `${pre}${plural(n, item.kind === "mcp" ? "target" : "agent")}`
+? "disabled" : waits.has(n) ? "needs sync" ⇒ ? "已停用" : waits.has(n) ? "待同步"
+text: "sync status unknown" ⇒ text: "同步狀態不明"
+`Installed: ${done.join(", ")}.` ⇒ `已安裝：${done.join("、")}。`
+`Failed: ${failed.join(", ")}.` ⇒ `失敗：${failed.join("、")}。`
+`skillshare install exited with ${r.code}.` ⇒ `skillshare install 失敗，代碼 ${r.code}。`
+`Installed ${done.length} skill(s); ${failed.join(", ")} failed. The install's own audit can stop one.` ⇒ `裝好 ${done.length} 個技能；${failed.join("、")} 失敗。可能是被安全檢查擋下。`
+`Installed ${done.length} skill(s); ${skipped.join(", ")} already installed and left as is.` ⇒ `裝好 ${done.length} 個技能；${skipped.join("、")} 本來就有，沒有動。`
+`${s}s ago` ⇒ `${s} 秒前`
+`${Math.round(s / 60)}m ago` ⇒ `${Math.round(s / 60)} 分鐘前`
+`${Math.round(s / 3600)}h ago` ⇒ `${Math.round(s / 3600)} 小時前`
+"Upgrade skillshare on this machine: this CLI does not provide an install plan." ⇒ "這台的 skillshare 太舊，請先更新。"
+"The CLI returned an incomplete install plan." ⇒ "skillshare 給的安裝計畫不完整。"
+`Ambiguous install name: ${skill.name}. Use an explicit skill URL instead.` ⇒ `有好幾個技能都叫 ${skill.name}，請改貼那個技能的完整網址。`
+@@ loader.js
+"this computer" ⇒ "這台電腦"
+is missing. Create it, or remove the extra.` ⇒ 不見了。請建立它，或移除這個項目。`
+`${item.dir} could not be read.` ⇒ `讀不到 ${item.dir}。`
+`${item.dir} has no files to show.` ⇒ `${item.dir} 裡沒有檔案可看。`
+"skillshare did not say where this source is." ⇒ "skillshare 沒說來源在哪裡。"
+`${item.rel}.md could not be read.` ⇒ `讀不到 ${item.rel}.md。`
+`${dir} could not be read.` ⇒ `讀不到 ${dir}。`
+@@ jobs.js
+"Could not start skillshare" ⇒ "skillshare 啟動失敗"
+"skillshare stopped before it finished" ⇒ "skillshare 還沒做完就停了"
+`skillshare took longer than ${JOB_MINUTES} minutes` ⇒ `skillshare 跑超過 ${JOB_MINUTES} 分鐘`
+@@ operations.js
+  hookArgs, toggleArgs, failure, ⇒   zhScope, hookArgs, toggleArgs, failure,
+`Syncing ${scope}…` ⇒ `同步中：${zhScope(scope)}…`
+"Synced project and global" : `Synced ${req.scopes[0]}` ⇒ "專案和全域都同步好了" : `${zhScope(req.scopes[0])}同步好了`
+`Updating all ${u.kind === "agents" ? "agents" : "skills"} (${u.scope})…` : `Updating ${u.label}…` ⇒ `正在更新全部${u.kind === "agents" ? "代理" : "技能"}（${zhScope(u.scope)}）…` : `正在更新 ${u.label}…`
+`Audit blocked ${blocked.join(", ")}. Ask an agent to audit it before updating.` ⇒ `安全檢查擋下了 ${blocked.join("、")}。更新前請先叫代理檢查。`
+`Could not update ${failed.map((i) => i.name).join(", ")}: ${ ⇒ `更新失敗 ${failed.map((i) => i.name).join("、")}：${
+"see skillshare update" ⇒ "請看 skillshare update"
+`Updated ${updated}. Targets get it on the next sync.` : "Already up to date" ⇒ `更新了 ${updated} 個。下次同步會送到各目標。` : "已經是最新的"
+"This hook action is unavailable." ⇒ "這個 Hook 不能這樣做。"
+`Saving ${req.item.label}…` ⇒ `正在儲存 ${req.item.label}…`
+"Saved. Sync applies it." ⇒ "存好了。同步後生效。"
+"This action is unavailable." ⇒ "現在不能這樣做。"
+`${req.action === "enable" ? "Enabling" : "Disabling"} ${it.label}…` ⇒ `正在${req.action === "enable" ? "啟用" : "停用"} ${it.label}…`
+`${it.label} is still ${want ? "enabled" : "disabled"}: another pattern in ${file} or ${file}.local decides it. Edit that file.` ⇒ `${it.label} 還是${want ? "啟用" : "停用"}的：${file} 或 ${file}.local 裡有別的規則管著它，請改那個檔。`
+`Disabled ${it.label}. The next sync removes it from your targets.` : `Enabled ${it.label}. The next sync sends it to your targets.` ⇒ `已停用 ${it.label}。下次同步會從各目標移除。` : `已啟用 ${it.label}。下次同步會送到各目標。`
+`Uninstalling ${it.label}…` ⇒ `正在移除 ${it.label}…`
+`Could not uninstall ${failed.join(", ")}` ⇒ `移除失敗：${failed.join("、")}`
+`Moved ${it.label} to the skillshare trash` ⇒ `已把 ${it.label} 移到 skillshare 垃圾桶`
+"Syncing both ways…" ⇒ "雙向同步中…"
+"Synced both ways: pushed, pulled and synced targets" ⇒ "雙向同步好了：已推送、拉取、同步各目標"
+"Pushing…" ⇒ "推送中…"
+"Merged skill records from both machines and synced both ways" ⇒ "兩邊的技能紀錄已合併，也雙向同步好了"
+"Pull stopped: both sides changed the same files. Nothing was pushed." ⇒ "拉取停住了：兩邊改了同一個檔。什麼都沒推送。"
+"Pulling…" ⇒ "拉取中…"
+"Pulled and synced targets" ⇒ "已拉取並同步各目標"
+"Syncing targets…" ⇒ "同步中：各目標…"
+"Pulled, merged skill records from both machines, and synced targets" ⇒ "已拉取、合併兩邊的技能紀錄，並同步各目標"
+"Pull stopped: both sides changed the same files. Nothing changed yet." ⇒ "拉取停住了：兩邊改了同一個檔。目前什麼都沒改。"
+"Committing and pushing…" ⇒ "提交並推送中…"
+"Pushed to the remote" ⇒ "已推送到遠端"
+"Applying your choices…" ⇒ "正在套用你選的版本…"
+"The remote changed since you chose. Pick again." ⇒ "你選完之後遠端又變了，請再選一次。"
+"The remote changed since you chose; nothing changed" ⇒ "你選完之後遠端又變了；什麼都沒改"
+"Could not apply the choices; nothing changed" ⇒ "套用失敗；什麼都沒改"
+"Merged your choices and synced targets. Push when you're ready." ⇒ "已照你選的合併並同步各目標。準備好就可以推送。"
+"Resolved and synced both ways" ⇒ "衝突解決了，也雙向同步好了"
+`Pulling on ${req.label}…` ⇒ `拉取中：${req.label}…`
+`Pulled and synced on ${req.label}` ⇒ `${req.label} 已拉取並同步`
+`Updating skillshare on ${req.label}…` ⇒ `正在更新 skillshare：${req.label}…`
+`Updated skillshare on ${req.label}` ⇒ `${req.label} 的 skillshare 更新好了`
+`Updating the panel to ${req.to}…` ⇒ `正在更新面板到 ${req.to}…`
+`Updated the panel to ${req.to}`, "The panel update" ⇒ `面板已更新到 ${req.to}`, "面板更新"
+"No output" ⇒ "沒有輸出"
+"Reading conflicts…" ⇒ "正在讀取衝突…"
+"Merging skill records…" ⇒ "正在合併技能紀錄…"
+"Could not commit the merged skill records" ⇒ "合併後的技能紀錄提交失敗"
+`Could not merge ${f}: ⇒ `合併失敗 ${f}：
+`Could not write ${f}: ⇒ `寫入失敗 ${f}：
+@@ main.js
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`; ⇒ const plural = zhPlural;
+  KINDS, SCOPES, ⇒   KINDS, SCOPES, zhPlural, zhScope,
+["Source", "Choose", "Audit", "Install"] ⇒ ["來源", "選擇", "檢查", "安裝"]
+"Filter by name or source" ⇒ "用名稱或來源篩選"
+`Updated the panel to v${VERSION}` ⇒ `面板已更新到 v${VERSION}`
+/^Updating the panel/ ⇒ /^正在更新面板/
+"Working…" ⇒ "處理中…"
+"skillshare is busy on that machine; try again when it finishes" ⇒ "那台的 skillshare 正在忙，等它做完再試"
+"skillshare is busy on that machine. Try again when it finishes." ⇒ "那台的 skillshare 正在忙，等它做完再試。"
+"this computer" ⇒ "這台電腦"
+"Herdr can't reach this machine right now" ⇒ "Herdr 現在連不到這台"
+this.projectKnown ? "global" : folderName ⇒ this.projectKnown ? "全域" : folderName
+"Update panel" ⇒ "更新面板"
+[["overview", "Overview"], ["library", "Library"], ["machines", "Machines"]] ⇒ [["overview", "總覽"], ["library", "清單"], ["machines", "機器"]]
+"Checked just now" : `Checked ${ago(Date.now() - this.machinesAt)}` ⇒ "剛剛檢查過" : `${ago(Date.now() - this.machinesAt)}檢查過`
+this.projectKnown ? "Global" : "" ⇒ this.projectKnown ? "全域" : ""
+"Open a space to see its skills." ⇒ "打開一個空間，就能看它的技能。"
+"Unconfirmed" ⇒ "還不確定"
+primary("sync-all", "Sync", ⇒ primary("sync-all", "同步",
+/^Sync/ ⇒ /^同步|^雙向/
+/^Updating skillshare/ ⇒ /^正在更新 skillshare/
+/^Pull|both ways/ ⇒ /^拉取|雙向/
+"SYNC STATUS UNCONFIRMED" ⇒ "同步狀態不確定"
+"WAITING TO SYNC" ⇒ "等待同步"
+"UPDATE AVAILABLE", ⇒ "有更新",
+"NEED A LOOK" ⇒ "要看一下"
+"MACHINES" ⇒ "機器"
+`${m.git.behind} behind` ⇒ `落後 ${m.git.behind} 個`
+`${m.drift} to sync` ⇒ `${m.drift} 個待同步`
+: "Sync", t, { h: 30 }) ⇒ : "同步", t, { h: 30 })
+"sync-library", "Sync" ⇒ "sync-library", "同步"
+"skillshare could not be read" ⇒ "讀不到 skillshare"
+`NEED A LOOK · ${ ⇒ `要看一下 · ${
+`NEEDS SYNC · ${ ⇒ `待同步 · ${
+`UPDATE AVAILABLE · ${ ⇒ `有更新 · ${
+"Update all" ⇒ "全部更新"
+`IN SYNC · ${ ⇒ `已同步 · ${
+`OFF · ${ ⇒ `已停用 · ${
+`MEMORY NOTES · ${ ⇒ `記憶筆記 · ${
+"This inventory is not confirmed yet." ⇒ "這份清單還沒讀完。"
+"Nothing matches the filter." ⇒ "沒有符合的項目。"
+`No ${KINDS.find(([k]) => k === this.kind)[1].toLowerCase()} here yet.` ⇒ `這裡還沒有${KINDS.find(([k]) => k === this.kind)[1]}。`
+`Still reading ${progress.pending.join(", ")}…` ⇒ `還在讀 ${progress.pending.join("、")}…`
+`+${r.more} more`, text: moving ? "syncing" : r.name ? `${r.n} to sync` : "to sync" ⇒ `還有 ${r.more} 個`, text: moving ? "同步中" : r.name ? `${r.n} 個待同步` : "待同步"
+"in sync" ⇒ "已同步"
+small("unconfirmed" ⇒ small("不確定"
+[["list", "List"], ["source", "By source"]] ⇒ [["list", "列表"], ["source", "依來源"]]
+`${start + 1}–${end} of ${total}` ⇒ `${start + 1}–${end}，共 ${total}`
+"Previous" ⇒ "上一頁"
+"Next" ⇒ "下一頁"
+`update-${item.key}`, "Update" ⇒ `update-${item.key}`, "更新"
+"the agent" ⇒ "代理"
+`Preview could not open: ${ ⇒ `預覽打不開：${
+from === "Remote" ? "pulling" : "syncing" ⇒ from === "遠端" ? "拉取中" : "同步中"
+"Sync both ways" ⇒ "雙向同步"
+"Pull and sync" ⇒ "拉取並同步"
+"skillshare not found" ⇒ "沒裝 skillshare"
+`v${m.version} · update` ⇒ `v${m.version} · 可更新`
+"checking…" ⇒ "檢查中…"
+lane("Remote", "Source", m.git?.repo ? remote : "no git" ⇒ lane("遠端", "來源", m.git?.repo ? remote : "沒有 git"
+lane("Source", plural ⇒ lane("來源", plural
+"Updating…" ⇒ "更新中…"
+`Update to ${String(newer) ⇒ `更新到 ${String(newer)
+`doctor · ${health[0]}` ⇒ `健檢 · ${health[0]}`
+"Pull stopped · same files changed" ⇒ "拉取停住了 · 兩邊改了同一個檔"
+"Review conflicts" ⇒ "看衝突"
+{ skills: "Skill", agents: "Agent", mcp: "MCP server", plugins: "Plugin", hooks: it.notice ? "Hooks" : "Hook", extras: it.extra === "note" ? "Memory note" : "Extra" } ⇒ { skills: "技能", agents: "代理", mcp: "MCP 伺服器", plugins: "外掛", hooks: "Hook", extras: it.extra === "note" ? "記憶筆記" : "其他" }
+`Update available · ↓${it.behind}` : "Update available" ⇒ `有更新 · ↓${it.behind}` : "有更新"
+"Needs sync" ⇒ "待同步"
+"Disabled" ⇒ "已停用"
+"Source missing" ⇒ "來源不見了"
+const sub = [kindName, it.scope, ⇒ const sub = [kindName, zhScope(it.scope),
+[kindName, it.scope].join(" · ") ⇒ [kindName, zhScope(it.scope)].join(" · ")
+{ skills: "Document", agents: "Document", mcp: "Settings", hooks: "Definition", plugins: "About", extras: "Document" } ⇒ { skills: "文件", agents: "文件", mcp: "設定", hooks: "定義", plugins: "關於", extras: "文件" }
+`${whom === "agent" ? "Agents" : "Targets"} ${targets.length}` ⇒ `${whom === "agent" ? "代理" : "目標"} ${targets.length}`
+["details", "Details"] ⇒ ["details", "細節"]
+"The source is missing" ⇒ "來源不見了"
+"This could not be read" ⇒ "讀不到這個"
+"Try again" ⇒ "再試一次"
+"This stops a hook from syncing" : "A hook notice" ⇒ "這會擋住 Hook 同步" : "Hook 通知"
+"Resolve with the CLI or the dashboard. Sync validates again before it applies anything." ⇒ "請用指令或網頁面板解決。同步前會再檢查一次。"
+"Sync status unconfirmed" ⇒ "同步狀態不確定"
+"Source missing, so a sync can't send it" ⇒ "來源不見了，沒辦法同步"
+"Disabled, so it is not sent anywhere" ⇒ "已停用，不會送去任何地方"
+`No ${whom}s yet` ⇒ `還沒有${whom === "agent" ? "代理" : "目標"}`
+`${waiting.length} of ${plural(targets.length, whom)} waiting for a sync` : `In sync with ${plural(targets.length, whom)}` ⇒ `${plural(targets.length, whom)}中有 ${waiting.length} 個待同步` : `${plural(targets.length, whom)}都同步好了`
+"Sync writes this server into each target's own MCP file." ⇒ "同步會把這個伺服器寫進每個目標的 MCP 檔。"
+"One definition. Sync writes each agent's native hook file." ⇒ "只寫一份，同步會寫進每個代理的 Hook 檔。"
+"Each agent installs the plugin; skillshare keeps them the same." ⇒ "每個代理各自安裝外掛，skillshare 讓它們保持一樣。"
+"Sync puts the extra's files in each target folder, in its mode." ⇒ "同步會把檔案放進每個目標資料夾。"
+"This file declares no frontmatter." ⇒ "這個檔沒有寫開頭設定。"
+"LOCATION" ⇒ "位置"
+"The first 40 files" ⇒ "只列前 40 個檔"
+"skillshare's MCP source has no settings for this server on this machine." ⇒ "這台的 skillshare 沒有這個伺服器的設定。"
+"Secret values stay hidden. The preview shows names only." ⇒ "密碼類的值會藏起來，只顯示名稱。"
+{ key: "description", ⇒ { key: "說明",
+{ key: "agents", ⇒ { key: "代理",
+{ key: "state", ⇒ { key: "狀態",
+{ key: "source", ⇒ { key: "來源",
+{ key: "version", ⇒ { key: "版本",
+"disabled: agents don't get it" : it.state === "sync" ? "changed since the last sync" : it.state } ⇒ "已停用：代理拿不到" : it.state === "sync" ? "上次同步後有改動" : it.state === "ok" ? "已同步" : it.state === "unknown" ? "同步狀態不明" : it.state }
+"NATIVE FILES" ⇒ "實際檔案"
+"sync status unknown" : it.state === "sync" ? it.reason || "changed" : it.state === "missing" ? "not installed in any agent yet" ⇒ "同步狀態不明" : it.state === "sync" ? it.reason || "有改動" : it.state === "missing" ? "還沒裝到任何代理"
+`Ask ${p.agent.name} to audit…` ⇒ `請 ${p.agent.name} 檢查…`
+"uninstall", "Uninstall" ⇒ "uninstall", "移除"
+"go", "Uninstall" ⇒ "go", "移除"
+label = action[0].toUpperCase() + action.slice(1) ⇒ label = { enable: "啟用", disable: "停用", remove: "移除" }[action]
+label = p.action[0].toUpperCase() + p.action.slice(1) ⇒ label = { enable: "啟用", disable: "停用", remove: "移除" }[p.action]
+"See changes" ⇒ "看改動"
+`Reading changes in ${it.label}…`, title: `Changes in “${it.label}”` ⇒ `正在讀 ${it.label} 的改動…`, title: `「${it.label}」的改動`
+: "Update", t, ask( ⇒ : "更新", t, ask(
+"diff", "Diff" ⇒ "diff", "差異"
+"Reading the diff…", title: `What sync would change (${it.scope})` ⇒ "正在讀差異…", title: `同步會改什麼（${zhScope(it.scope)}）`
+"done", "Done" ⇒ "done", "完成"
+"Hook notice" ⇒ "Hook 通知"
+"Publishes it again on the next sync." ⇒ "下次同步會重新送出。"
+"Keeps the definition; the next sync removes its owned outputs." ⇒ "定義留著，下次同步會移除它產生的檔案。"
+"Deletes the entry; the next sync prunes its owned outputs." ⇒ "刪掉這一項，下次同步會清掉它產生的檔案。"
+"The next sync sends it to your targets again." ⇒ "下次同步會再送到各目標。"
+"Keeps it in the source; the next sync removes it from your targets." ⇒ "來源裡還留著，下次同步會從各目標移除。"
+`${label} “${it.label}”?` ⇒ `要${label}「${it.label}」嗎？`
+`${it.scope} · ${p.on ?? "local"}` ⇒ `${zhScope(it.scope)} · ${p.on ?? "本機"}`
+"Cancel" ⇒ "取消"
+`Removes it from the ${it.scope} source and unlinks it from every target. It moves to the skillshare trash, so you can restore it later.` ⇒ `會從${zhScope(it.scope)}來源和每個目標移除。它會先進 skillshare 垃圾桶，之後可以救回來。`
+`${name} is no longer running. Nothing was sent.` ⇒ `${name} 已經沒在跑了，什麼都沒送出。`
+`${name} is waiting on a question, so sending is off until it moves on.` ⇒ `${name} 正在等人回答問題，等它繼續才能送。`
+`Asked ${name} to audit ${p.item.label}` ⇒ `已請 ${name} 檢查 ${p.item.label}`
+"Could not send" ⇒ "送不出去"
+`Ask ${name} to audit “${p.item.label}”?` ⇒ `要請 ${name} 檢查「${p.item.label}」嗎？`
+"Message" ⇒ "訊息"
+`Pastes into ${name} and presses Enter.` ⇒ `會貼到 ${name} 並按下 Enter。`
+"Sending…" : "Send" ⇒ "送出中…" : "送出"
+"Source repository" ⇒ "來源倉庫"
+"The source is not in a git repository." : "Source state is still being read." ⇒ "來源不在 git 倉庫裡。" : "還在讀來源的狀態。"
+"close", "Close" ⇒ "close", "關閉"
+`${plural(ahead, "commit")} to push` ⇒ `${plural(ahead, "commit")}待推送`
+`${plural(behind, "commit")} to pull` ⇒ `${plural(behind, "commit")}待拉取`
+"Pull and merge" : behind ? `Pull ${plural(behind, "commit")}` : "Pull" ⇒ "拉取並合併" : behind ? `拉取 ${plural(behind, "commit")}` : "拉取"
+"Push rejected · origin has newer commits. Use Sync both ways." ⇒ "不能推送 · 遠端有比較新的提交，請用「雙向同步」。"
+"uncommitted", dirty > 0 ⇒ "未提交", dirty > 0
+"to push", false ⇒ "待推送", false
+"to pull", behind > 0 ⇒ "待拉取", behind > 0
+"Pull is blocked while there are uncommitted changes. Commit them first, or use Sync both ways." ⇒ "還有沒提交的改動，不能拉取。請先提交，或用「雙向同步」。"
+`${ahead} local and ${behind} remote commits need merging. Pull keeps both histories, then you can push the result.` ⇒ `本機 ${ahead} 個、遠端 ${behind} 個提交要合併。拉取會保留兩邊的紀錄，之後再推送。`
+"No uncommitted changes." ⇒ "沒有未提交的改動。"
+"No remote is set, so there is nothing to pull or push." ⇒ "還沒設定遠端，所以沒東西可以拉取或推送。"
+"Commit and push" : `Push ${plural(ahead, "commit")}` ⇒ "提交並推送" : `推送 ${plural(ahead, "commit")}`
+"no remote" ⇒ "沒有遠端"
+"Sync both ways…" ⇒ "雙向同步…"
+`Commit the changes on ${p.label}` : "Commit your local changes", "Pull and merge changes from the remote", "Push the result", "Sync every target" ⇒ `提交 ${p.label} 上的改動` : "提交本機的改動", "從遠端拉取並合併", "推送結果", "同步每個目標"
+"Sync both ways?" ⇒ "要雙向同步嗎？"
+"This will:" ⇒ "會做這些事："
+"If a file conflicts, nothing is pushed until you pick a version for each file; applying your choices then pushes." ⇒ "如果有檔案衝突，會等你選好每個檔要留哪一版，才會推送。"
+sub: p.label ? `on ${p.label}` : null ⇒ sub: p.label ? `在 ${p.label}` : null
+"Preview unavailable" ⇒ "沒有預覽"
+"Deleted on this side" ⇒ "這邊刪掉了"
+"Selected" ⇒ "已選"
+"Keep this" ⇒ "留這個"
+`${plural(d.differ, "line")} differ${d.differ === 1 ? "s" : ""}` ⇒ `${plural(d.differ, "line")}不同`
+"This computer" ⇒ "這台電腦"
+side("remote", "Remote" ⇒ side("remote", "遠端"
+"Resolve pull conflicts" ⇒ "解決拉取衝突"
+"Pick the whole-file version to keep for each conflict. Other files merge normally and both histories are kept. Nothing changes until you apply." ⇒ "每個衝突的檔，選一版整份留下。其他檔照常合併，兩邊紀錄都會保留。按套用之前什麼都不會改。"
+"Keep all local" ⇒ "全留本機"
+"Keep all remote" ⇒ "全留遠端"
+`${chosen} of ${plural(files.length, "file")} chosen` ⇒ `${plural(files.length, "file")}，已選 ${chosen} 個`
+"Apply choices and pull" ⇒ "套用並拉取"
+`Update skillshare on ${p.label}?` ⇒ `要更新 ${p.label} 的 skillshare 嗎？`
+`Replaces skillshare v${String(p.from ?? "?").replace(/^v/, "")} with v${String(p.to).replace(/^v/, "")} on ${p.label} (skillshare upgrade --cli).` ⇒ `會把 ${p.label} 的 skillshare 從 v${String(p.from ?? "?").replace(/^v/, "")} 換成 v${String(p.to).replace(/^v/, "")}（skillshare upgrade --cli）。`
+"go", "Update" ⇒ "go", "更新"
+`Update the panel to ${p.to}?` ⇒ `要把面板更新到 ${p.to} 嗎？`
+`Replaces the skillshare panel v${p.from} in Herdr's mods folder on this computer with the one skillshare ${p.to} ships. The panel reloads when it is done.` ⇒ `會把這台的 skillshare 面板 v${p.from} 換成 ${p.to} 版，做完會自動重新載入。`
+`The files it replaces are kept in the panel's .bak-update-${p.from} folder. Changes you made to them are not carried over. A panel installed from Skillshare's Plugins page is updated there instead (skillshare plugin update skillshare).` ⇒ `注意：這個面板改過中文，更新可能會被擋下，或變回英文。要更新時請先叫代理處理。`
+?? "Output" ⇒ ?? "輸出"
+"That doesn't look like a repository: try owner/repo or a git URL." ⇒ "這看起來不是倉庫。請填 owner/repo 或 git 網址。"
+"Could not read the repository" ⇒ "讀不到這個倉庫"
+"No installable skills in this repository." ⇒ "這個倉庫裡沒有可以裝的技能。"
+`Installing ${pr.label}…` ⇒ `正在安裝 ${pr.label}…`
+`Download from ${this.source}`, "Audit", this.scope === "project" ? "Install into .skillshare/" : "Install into the global source" ⇒ `從 ${this.source} 下載`, "安全檢查", this.scope === "project" ? "裝到 .skillshare/" : "裝到全域來源"
+`Replace ${pr.replaces.join(", ")}?` ⇒ `要取代 ${pr.replaces.join("、")} 嗎？`
+`The ${this.scope} source already has ${pr.replaces.length === 1 ? "a skill" : "skills"} with this name. Installing replaces ${pr.replaces.length === 1 ? "it" : "them"}, local edits included.` ⇒ `${zhScope(this.scope)}來源已經有同名的技能。安裝會蓋掉它，你改過的內容也會不見。`
+"replace", "Replace" ⇒ "replace", "取代"
+"Audit stopped the install" ⇒ "安全檢查擋下了安裝"
+`${f.length ? `${plural(f.length, `${top} finding`)}` : "Blocked"} in ${pr.blocked.blocked.map((b) => (b === "." ? pr.label : b)).join(", ")}. Nothing was written yet.` ⇒ `${pr.blocked.blocked.map((b) => (b === "." ? pr.label : b)).join("、")}：${f.length ? `${f.length} 個 ${top} 問題` : "被擋下"}。目前什麼都沒寫入。`
+"No details." ⇒ "沒有細節。"
+`Ask ${p.agent.name} to review…` ⇒ `請 ${p.agent.name} 看看…`
+"Install anyway" ⇒ "還是要裝"
+`${pr.done.length === 1 ? pr.done[0] : plural(pr.done.length, "skill")} ${pr.done.length === 1 ? "is" : "are"} ready` ⇒ `${pr.done.length === 1 ? pr.done[0] : plural(pr.done.length, "skill")} 裝好了`
+"Sync to give it to your agents." ⇒ "按同步，就會送給你的代理。"
+"Show in list" ⇒ "在清單裡看"
+"Install another" ⇒ "再裝一個"
+"back", "Back" ⇒ "back", "返回"
+`Install ${pr.label}` : pr.done ? `Installed ${pr.label}` : pr.blocked ? "Install paused" : pr.error ? "Install stopped" ⇒ `安裝 ${pr.label}` : pr.done ? `已安裝 ${pr.label}` : pr.blocked ? "安裝暫停" : pr.error ? "安裝停止"
+"Closing this keeps the install running; the list updates when it finishes." ⇒ "關掉這個視窗，安裝還是會繼續，做完清單會更新。"
+[["project", "Project"], ["global", "Global"]] : [["global", "Global"]] ⇒ [["project", "專案"], ["global", "全域"]] : [["global", "全域"]]
+"replaces installed" ⇒ "會取代已裝的"
+"Select none" : "Select all" ⇒ "全不選" : "全選"
+`Install ${names.length}` : "Install" ⇒ `安裝 ${names.length} 個` : "安裝"
+plural(this.found.length, "skill") + " in this repository" ⇒ `這個倉庫有 ${plural(this.found.length, "skill")}`
+"Install into" ⇒ "裝到哪裡"
+"Installs into the global source." ⇒ "會裝到全域來源。"
+"Recent sources" ⇒ "最近用過的來源"
+"Reading the repository…" ⇒ "正在讀取倉庫…"
+"Reading…" : "Continue" ⇒ "讀取中…" : "繼續"
+"Install" ⇒ "安裝"
+`Uninstall “${it.label}”?` ⇒ `要移除「${it.label}」嗎？`
