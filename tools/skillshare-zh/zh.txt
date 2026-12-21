@@ -330,3 +330,8 @@ plural(this.found.length, "skill") + " in this repository" ⇒ `這個倉庫有 
 "Reading…" : "Continue" ⇒ "讀取中…" : "繼續"
 "Install" ⇒ "安裝"
 `Uninstall “${it.label}”?` ⇒ `要移除「${it.label}」嗎？`
+@@ model.js
+done; command -v cygpath >/dev/null 2>&1 && d=$(cygpath -m "$d"); printf %s "$d"'; ⇒ done; if command -v cygpath >/dev/null 2>&1; then while [ ! -s "$d/code" ] && kill -0 "$(cat "$d/pid")" 2>/dev/null; do sleep 0.3; done; d=$(cygpath -m "$d"); fi; printf %s "$d"';
+@@ main.js
+const shell = withShell((command, args, on) => exec(command, args, { on })); ⇒ const shell = withShell((command, args, on) => exec(command, args, { on, timeout: args[1]?.includes("skillshare-panel.XXXXXX") ? 600000 : 30000 }));
+    job: (args, opt) => { touch(); return io.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }); }, ⇒     job: async (args, opt) => { touch(); const p = io.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }).then((value) => ({ value })); for (;;) { const r = await Promise.race([p, cx.sleep(10000)]); if (r?.value) return r.value; touch(); } },
