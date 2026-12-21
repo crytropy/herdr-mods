@@ -178,6 +178,8 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 
 版面裡有 [c-note](#c-note筆記本) 面板時，Git 按鈕左邊還會多一顆「筆記」按鈕，用來收起、打開筆記面板。
 
+版面裡有 c-pr 或 c-issue 面板時，最右邊會多一顆「GitHub」按鈕，點一下把兩個面板一起收起來，再點一下打開。面板打開時按鈕是亮的，重開 herdr 也會記得。
+
 ## k-chat：多 agent 討論（fork）
 
 **來源**：fork 自 Kirin 的 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials) 的 [`k-chat/`](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)，commit [`8981d8a`](https://github.com/kirinchen/herdr-essentials/tree/8981d8ade0f7facec72e1af6a63816710f87c83c/k-chat)。授權是 Apache License 2.0，全文在 [`mods/k-chat/LICENSE`](mods/k-chat/LICENSE)。

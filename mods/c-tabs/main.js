@@ -48,6 +48,13 @@ function findMod(node, mod) {
   return null;
 }
 
+// The biggest nodes holding nothing but these mods: a column with only c-pr and c-issue
+// is one node, so hiding it gives back its whole width.
+function nodesOf(node, mods) {
+  const only = (n) => n?.children?.length ? n.children.every(only) : mods.includes(n?.content?.mod);
+  return only(node) ? [node] : (node?.children ?? []).flatMap(child => nodesOf(child, mods));
+}
+
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 
@@ -209,6 +216,13 @@ export default class Tabs extends View {
       .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
       .on_click(() => run("layout.toggle", { id: note.id }))
       .child(svg("mods/c-note/note.svg").size(14)).child("筆記");
+    // c-pr and c-issue share one button, wherever the layout puts them.
+    const github = nodesOf(root, ["c-pr", "c-issue"]), githubOn = github.some(n => !n.hidden);
+    const githubButton = () => h_flex().id("panel-github").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+      .text_size(12).bg(githubOn ? t.selected : t.chrome).text_color(githubOn ? t.foreground : t.muted)
+      .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+      .on_click(() => { for (const n of github) run(githubOn ? "layout.hide" : "layout.show", { id: n.id }); })
+      .child(svg("mods/c-tabs/pull-request.svg").size(14)).child("GitHub");
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
@@ -220,6 +234,7 @@ export default class Tabs extends View {
       .when(hasGit, el => el.child(panelButton("c-git", gitLabel, "mods/c-git/branch.svg")))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+      .when(github.length > 0, el => el.child(githubButton()))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/c-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/c-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/c-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
