@@ -392,6 +392,8 @@ export default class Agents extends View {
           })).child(mark)))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
           .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(color ? color + (idle ? "99" : "") : idle ? t.muted : t.foreground).child(name))
+          // Its number for `hc send`; the badge already names the machine.
+          .child(div().flex_none().text_size(11).text_color(t.dim).child(a.address.split("/").at(-1)))
           .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
