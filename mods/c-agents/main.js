@@ -301,9 +301,9 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length)));
     };
 
-    // A row reads "space \u00b7 detail": the detail is a tab someone named or the
+    // Under a space header a row reads its detail: a tab someone named or the
     // agent's own title, never an automatic tab number unless two rows would
-    // otherwise read the same.
+    // otherwise read the same. Elsewhere it reads its space.
     // Read the pane snapshot once: every host read copies the whole list into JS.
     const leads = leadPanes(panes());
     const tabs = new Map(spaces().flatMap(s => s.tabs).map(tab => [tab.id, tab]));
@@ -391,10 +391,9 @@ export default class Agents extends View {
             cx.notify();
           })).child(mark)))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
-          .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(color ? color + (idle ? "99" : "") : idle ? t.muted : t.foreground).child(name))
+          .child(div().min_w(0).max_w(200).truncate().text_color(color ? color + (idle ? "99" : "") : idle ? t.muted : t.foreground).child(name))
           // Its number for `hc send`; the badge already names the machine.
-          .child(div().flex_none().text_size(11).text_color(t.dim).child(a.address.split("/").at(-1)))
-          .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
+          .child(div().flex_none().text_size(11).text_color(t.dim).child(a.address.split("/").at(-1))))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
         .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
