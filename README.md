@@ -62,7 +62,8 @@
 
 右側面板，顯示指定 repo 的 open issue，每 30 秒更新：
 
-- 最多三個 repo，用面板頂部的分頁切換。要換 repo，按標題列右邊的齒輪。齒輪左邊的圖示是重新整理。
+- 最多三個 repo，用面板頂部的分頁切換。要換 repo，按標題列右邊的齒輪。
+- 想多看幾個 repo：按齒輪左邊的「上下兩格」圖示，下面會多一塊「GitHub Issue 2」。它有自己的三個 repo（按它的齒輪填），兩塊加起來最多六個。再按一次，或按第二塊右上角的 X，就收起來；收著時不會去問 GitHub。要用自己的版面（不是 herdr 內建的），第一次按才加得進去。
 - 每個 repo 前面有一個開關。關掉的 repo 還留在設定裡，但面板不追蹤、不顯示分頁。至少要開一個，所以可以追蹤 1～3 個。
 - 最新建立的 issue 排在最上面。
 - 每列只顯示編號和標題。點一下跳出一個框，顯示內文和留言（最多 30 則）；框裡有「在瀏覽器開啟」，按 Esc 關掉。
@@ -478,14 +479,14 @@ powershell -ExecutionPolicy Bypass -File mods\c-issue\install.ps1
 
 **手動安裝：**
 
-1. 把 `mods/c-issue/` 裡的 `main.js`、`link.js`、`mod.json`、`jsconfig.json`、`refresh.svg`、`settings.svg` 複製到 `~/.config/herdr-app/mods/c-issue/`。
+1. 把 `mods/c-issue/` 裡的 `main.js`、`link.js`、`mod.json`、`jsconfig.json`、`refresh.svg`、`settings.svg`、`second.svg`、`close.svg` 複製到 `~/.config/herdr-app/mods/c-issue/`。
 2. 在同一個資料夾建 `config.json`：
 
    ```json
    { "repos": ["owner/repo-a", "owner/repo-b", "owner/repo-c"], "font": "Sarasa UI TC" }
    ```
 
-   `font` 可以不填，不填就用 herdr 的預設字型。再跑 `install.ps1` 會保留這個設定。
+   `font` 可以不填，不填就用 herdr 的預設字型。第二塊面板的 repo 是 `repos2`，也可以不填。再跑 `install.ps1` 會保留這兩個設定。
 
 改 `config.json` 不用重開 herdr，下一次更新就會套用。
 

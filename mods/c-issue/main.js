@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, Switch } from "gpui-base";
-import { exec, theme, window, checking, appHome, readTextFile, writeTextFile, props, openOverlay, closeOverlay } from "herdr";
+import { exec, theme, window, checking, appHome, readTextFile, writeTextFile, props, openOverlay, closeOverlay, layout, run } from "herdr";
 
 const EVERY_MS = 30 * 1000;
 const CONFIG = "mods/c-issue/config.json";
@@ -12,6 +12,7 @@ const KEY_COUNT = "c-issue.count";
 const KEY_FOLDED = "c-issue.folded";
 const KEY_ORDER = "c-issue.order";
 const KEY_MARKS = "c-issue.marks";
+const KEY_SAVED = "c-issue.saved";
 const INDENT = 14;
 // 記號是數字 1～10：左鍵 +1，右鍵歸零。每個數字一個固定的紅色，1 最深，10 最淺。
 const SHADES = ["#5C0A12", "#8A121C", "#B81D24", "#DC2626", "#EF4444", "#F87171", "#FCA5A5", "#FECACA", "#FCD0D0", "#F9D9D9"];
@@ -19,6 +20,49 @@ const MARK_MAX = SHADES.length;
 const DRAG = 4;
 const SLOTS = 3;
 const REPO = /^[^/\s]+\/[^/\s]+$/;
+// 第二塊面板：版面裡 props 是 { slot: 2 } 的 c-issue。它有自己的三個 repo，存在設定的 repos2、off2。
+const SECOND = "c-issue-2";
+
+function slotOf(p) {
+  return p?.slot === 2 ? 2 : 1;
+}
+
+// 在版面樹裡找第一塊或第二塊面板；順便帶回它的上一層和排第幾個。
+function findPanel(node, slot, parent = null, at = 0) {
+  if (node?.content?.mod === "c-issue" && slotOf(node.content.props) === slot) return { node, parent, at };
+  for (const [i, child] of (node?.children ?? []).entries()) {
+    const found = findPanel(child, slot, node, i);
+    if (found) return found;
+  }
+  return null;
+}
+
+// 打開或收起第二塊。版面裡還沒有的話，加在第一塊的正下方。
+function toggleSecond() {
+  const root = layout();
+  const second = findPanel(root, 2)?.node;
+  if (second) return run("layout.toggle", { id: second.id });
+  const tree = JSON.parse(JSON.stringify(root));
+  const first = findPanel(tree, 1);
+  if (!first?.parent) return;
+  const { node, parent, at } = first;
+  const block = { id: SECOND, type: "block", content: { mod: "c-issue", props: { slot: 2 } }, size: { weight: 1 }, min: 120 };
+  if (node.background) block.background = node.background;
+  if (parent.type === "column") {
+    if (node.size?.weight) block.size = { weight: node.size.weight };
+    parent.children.splice(at + 1, 0, block);
+  } else {
+    const column = { id: "c-issue-column", type: "column", children: [node, block] };
+    for (const key of ["size", "min", "max"]) {
+      if (node[key] !== undefined) column[key] = node[key];
+      delete node[key];
+    }
+    node.size = { weight: 1 };
+    node.min = 120;
+    parent.children[at] = column;
+  }
+  run("layout.set", { layout: tree });
+}
 
 function rgb(hex) {
   const h = String(hex ?? "").replace("#", "");
@@ -30,7 +74,7 @@ function light(hex) {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150;
 }
 
-async function config() {
+async function config(slot) {
   const text = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
   if (!text) return { all: [], repos: [], font: null };
   let c;
@@ -39,10 +83,11 @@ async function config() {
   } catch {
     throw new Error(`${CONFIG} 不是正確的 JSON`);
   }
-  const list = Array.isArray(c.repos) ? c.repos : [];
+  const list = Array.isArray(c[slot === 2 ? "repos2" : "repos"]) ? c[slot === 2 ? "repos2" : "repos"] : [];
   const all = list.map((r) => String(r ?? "").trim()).filter((r) => REPO.test(r)).slice(0, SLOTS);
   // off：開關關掉的 repo。還留在設定裡，但面板不追蹤。
-  const off = new Set(Array.isArray(c.off) ? c.off.map((r) => String(r ?? "").trim()) : []);
+  const closed = slot === 2 ? c.off2 : c.off;
+  const off = new Set(Array.isArray(closed) ? closed.map((r) => String(r ?? "").trim()) : []);
   return {
     all,
     repos: all.filter((r) => !off.has(r)),
@@ -200,6 +245,7 @@ export default class GhIssues extends View {
     // 同一個 mod 有兩種樣子：平常是面板；被自己用跳框打開時（props 帶著一張票），只顯示那張票。
     // 第三種：從指令面板用 mod.open 打開（有 overlay、沒有票），是改 repo 的框。
     this.view = props()?.issue ?? null;
+    this.slot = slotOf(props());
     this.edit = !this.view && Boolean(props()?.overlay);
     if (this.edit) {
       this.error = null;
@@ -220,13 +266,11 @@ export default class GhIssues extends View {
       return;
     }
     this.repos = [];
-    this.repo = load(KEY_REPO);
-    const n = Number(load(KEY_COUNT));
+    this.repo = load(this.key(KEY_REPO));
+    const n = Number(load(this.key(KEY_COUNT)));
     this.count = Number.isInteger(n) && n >= MIN && n <= MAX ? n : 10;
     this.issues = [];
-    this.folded = loadFolded();
-    this.orders = loadOrders();
-    this.marks = loadObject(KEY_MARKS);
+    this.recall();
     this.drag = null;
     this.skipClick = false;
     this.total = 0;
@@ -235,10 +279,35 @@ export default class GhIssues extends View {
     this.again = false;
     this.updated = null;
     if (checking()) return;
-    cx.timer.every(EVERY_MS, (cx) => {
-      if (window()?.visible === false) return;
-      this.refresh(cx);
-    });
+    this.away = false;
+    this.saved = load(KEY_SAVED);
+    cx.timer.every(1000, (cx) => this.tick(cx));
+    this.refresh(cx);
+  }
+
+  // 每塊面板各記各的：選了哪個 repo、顯示幾筆。
+  key(name) {
+    return this.slot === 2 ? `${name}2` : name;
+  }
+
+  // 收起的母票、順序、記號兩塊面板共用。要改之前先重讀，才不會蓋掉另一塊剛存的。
+  recall() {
+    this.folded = loadFolded();
+    this.orders = loadOrders();
+    this.marks = loadObject(KEY_MARKS);
+  }
+
+  // 30 秒更新一次；剛改完 repo、或第二塊剛打開時馬上更新。第二塊收著時不去問 GitHub。
+  tick(cx) {
+    if (window()?.visible === false) return;
+    if (this.slot === 2 && findPanel(layout(), 2)?.node.hidden) {
+      this.away = true;
+      return;
+    }
+    const saved = load(KEY_SAVED);
+    if (!this.away && saved === this.saved && Date.now() - this.asked < EVERY_MS) return;
+    this.away = false;
+    this.saved = saved;
     this.refresh(cx);
   }
 
@@ -249,10 +318,12 @@ export default class GhIssues extends View {
     }
     this.loading = true;
     this.again = false;
+    this.asked = Date.now();
+    this.recall();
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const c = await config();
+        const c = await config(this.slot);
         this.repos = c.repos;
         this.font = c.font;
         if (!this.repos.includes(this.repo)) this.repo = this.repos[0] ?? null;
@@ -260,7 +331,7 @@ export default class GhIssues extends View {
           this.issues = [];
           this.total = 0;
           throw new Error(c.all.length > 0 ? "repo 的開關都關了。按右上角的齒輪打開一個。"
-            : `還沒設定 repo。請執行 install.ps1，或編輯 ${CONFIG}。`);
+            : "還沒設定 repo。按右上角的齒輪填。");
         }
         const repo = this.repo;
         const [owner, name] = repo.split("/");
@@ -325,7 +396,7 @@ export default class GhIssues extends View {
     cx.spawn(async (cx) => {
       try {
         this.raw = await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null);
-        const c = await config();
+        const c = await config(this.slot);
         this.font = c.font;
         c.all.forEach((repo, i) => {
           this.fields[i].set_value(repo);
@@ -339,7 +410,7 @@ export default class GhIssues extends View {
     });
   }
 
-  // 只換 repos 和 off，config.json 裡其他設定（font）照舊。
+  // 只換這塊面板的 repos 和 off，config.json 裡其他設定（font、另一塊的 repo）照舊。
   store(cx) {
     if (this.saving) return;
     const slots = this.fields.map((f, i) => ({ repo: f.value().trim(), on: this.on[i] })).filter((s) => s.repo);
@@ -358,10 +429,12 @@ export default class GhIssues extends View {
         let c = {};
         try { c = JSON.parse((this.raw ?? "{}").replace(/^﻿/, "")); } catch { }
         if (!c || typeof c !== "object" || Array.isArray(c)) c = {};
-        const next = { ...c, repos };
-        if (off.length > 0) next.off = off;
-        else delete next.off;
+        const [reposKey, offKey] = this.slot === 2 ? ["repos2", "off2"] : ["repos", "off"];
+        const next = { ...c, [reposKey]: repos };
+        if (off.length > 0) next[offKey] = off;
+        else delete next[offKey];
         await writeTextFile(`${appHome()}/${CONFIG}`, JSON.stringify(next, null, 2), this.raw);
+        save(KEY_SAVED, Date.now());
         closeOverlay(props()?.overlay);
       } catch (e) {
         this.error = `存不進去：${String(e?.message ?? e)}`;
@@ -376,7 +449,7 @@ export default class GhIssues extends View {
     this.repo = repo;
     this.issues = [];
     this.total = 0;
-    save(KEY_REPO, repo);
+    save(this.key(KEY_REPO), repo);
     this.refresh(cx);
   }
 
@@ -384,7 +457,7 @@ export default class GhIssues extends View {
     const n = Math.min(MAX, Math.max(MIN, this.count + delta));
     if (n === this.count) return;
     this.count = n;
-    save(KEY_COUNT, n);
+    save(this.key(KEY_COUNT), n);
     this.refresh(cx);
   }
 
@@ -396,9 +469,10 @@ export default class GhIssues extends View {
   }
 
   // 標題列的小圖示按鈕。圖示檔和 main.js 放在一起。
-  icon(name, tip, onClick, t, spinning = false) {
+  icon(name, tip, onClick, t, { spinning = false, on = false } = {}) {
     const mark = svg(`mods/c-issue/${name}.svg`).size(13);
-    return div().id(name).p(4).rounded(4).text_color(t.muted).cursor_pointer()
+    return div().id(name).p(4).rounded(4).text_color(on ? t.foreground : t.muted).cursor_pointer()
+      .when(on, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .tooltip(tip)
       .on_click((_e, cx) => onClick(cx))
@@ -425,6 +499,7 @@ export default class GhIssues extends View {
   }
 
   fold(url, cx) {
+    this.recall();
     if (!this.folded.delete(url)) this.folded.add(url);
     save(KEY_FOLDED, JSON.stringify([...this.folded]));
     cx.notify();
@@ -432,6 +507,7 @@ export default class GhIssues extends View {
 
   // 記號存的是數字；歸零就不存。
   paint(url, delta, cx) {
+    this.recall();
     const next = delta === 0 ? 0 : Math.min(MARK_MAX, (Number(this.marks[url]) || 0) + delta);
     if (next <= 0) delete this.marks[url];
     else this.marks[url] = next;
@@ -498,6 +574,7 @@ export default class GhIssues extends View {
       const from = d.urls.indexOf(d.url);
       const urls = d.urls.filter((url) => url !== d.url);
       urls.splice(d.slot - (from >= 0 && from < d.slot ? 1 : 0), 0, d.url);
+      this.recall();
       this.orders[this.repo] = { ...this.orders[this.repo], [d.group]: urls };
       save(KEY_ORDER, JSON.stringify(this.orders));
     }
@@ -610,7 +687,7 @@ export default class GhIssues extends View {
     const close = () => closeOverlay(props()?.overlay);
     return v_flex().id("editor").size_full().p(16).gap(8).bg(t.popover).text_color(t.foreground).text_size(13)
       .when(this.font, (el) => el.font_family(this.font))
-      .child(div().text_size(15).font_semibold().child("要追蹤的 repo"))
+      .child(div().text_size(15).font_semibold().child(this.slot === 2 ? "要追蹤的 repo（第二塊）" : "要追蹤的 repo"))
       .child(div().text_size(11.5).text_color(t.muted).child(`最多 ${SLOTS} 個，格式 owner/name。開關關掉就先不追蹤，清空一格就是拿掉。`))
       .children(this.fields.map((f, i) => h_flex().items_center().gap(8)
         .child(this.toggle(i, t))
@@ -630,16 +707,23 @@ export default class GhIssues extends View {
     const empty = !this.loading && !this.error && this.issues.length === 0;
     const rows = tree(this.issues, this.orders[this.repo] ?? {}).flatMap((node) => this.flat(node, 0));
     this.mark(rows);
+    const root = layout();
+    const second = findPanel(root, 2)?.node;
+    const secondOn = Boolean(second && !second.hidden);
     return v_flex().id("root").size_full().bg(t.chrome).text_color(t.foreground)
       .when(this.font, (el) => el.font_family(this.font))
       .on_window_mouse_move((e, cx) => this.track(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.drop(cx))
+      .when(this.slot === 2, (el) => el.border_t(1).border_color(t.border))
       .child(h_flex().px(12).h(32).items_center().gap(8).border_b(1).border_color(t.border)
-        .child(div().font_semibold().text_size(12.5).child("GitHub Issue"))
+        .child(div().font_semibold().text_size(12.5).child(this.slot === 2 ? "GitHub Issue 2" : "GitHub Issue"))
         .child(div().flex_1())
         .child(div().text_size(11).text_color(t.dim).child(this.loading ? "更新中…" : `更新於 ${time}`))
-        .child(this.icon("refresh", "重新整理", (cx) => this.refresh(cx), t, this.loading))
-        .child(this.icon("settings", "改要追蹤的 repo", () => openOverlay({ mod: "c-issue", kind: "dialog", width: 440, height: 270 }), t)))
+        .child(this.icon("refresh", "重新整理", (cx) => this.refresh(cx), t, { spinning: this.loading }))
+        .when(this.slot === 1 && Boolean(findPanel(root, 1)), (el) => el.child(
+          this.icon("second", secondOn ? "收起第二塊" : "打開第二塊", toggleSecond, t, { on: secondOn })))
+        .child(this.icon("settings", "改要追蹤的 repo", () => openOverlay({ mod: "c-issue", kind: "dialog", width: 440, height: 270, props: { slot: this.slot } }), t))
+        .when(this.slot === 2, (el) => el.child(this.icon("close", "收起", toggleSecond, t))))
       .when(this.repos.length > 0, (el) => el.child(this.tabs(t)))
       .when(Boolean(this.error), (el) => el.child(
         div().px(12).py(6).text_size(11).text_color(t.ansi1).child(this.error)))
