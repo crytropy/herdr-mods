@@ -27,6 +27,7 @@
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 讓 `Ctrl+V` 也能把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）貼給 Claude Code。只能在 Windows 用。 |
 | [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
+| [c-agents、c-pane](#c-agentsc-pane標出在哪台機器) | 左邊的 agent 清單和窗格標題加上機器的牌子（`win`、`mac`…），別台機器有自己的顏色。agent 名稱照程式上色，例如 Claude 是橘色。 |
 | [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
 | [c-md](#c-mdmarkdown-檢視編輯) | 在終端機裡 `Ctrl+點` 一個 `.md` 路徑，右邊開一個窗格顯示排好版的內容，檔案一改就跟著更新。可以切到編輯模式直接改。 |
 | [c-note](#c-note筆記本) | 右側筆記本面板。新增、打字自動存檔、刪除會先放進垃圾桶。每則筆記是一個 `.md` 檔。 |
@@ -180,6 +181,22 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 版面裡有 [c-note](#c-note筆記本) 面板時，Git 按鈕左邊還會多一顆「筆記」按鈕，用來收起、打開筆記面板。
 
 版面裡有 c-pr 或 c-issue 面板時，最右邊會多一顆「GitHub」按鈕，點一下把兩個面板一起收起來，再點一下打開。面板打開時按鈕是亮的，重開 herdr 也會記得。
+
+## c-agents、c-pane：標出在哪台機器
+
+herdr 連了好幾台機器時，一眼看出每個 agent 和窗格在哪一台：
+
+- **agent 清單**：每個 agent 前面的程式圖示換成機器的牌子。別台機器用它在 herdr 裡的名字，有自己的顏色，第一台是紫色。這台電腦是灰色，照系統寫 `win`、`mac` 或 `linux`。
+- **agent 名稱的顏色**：Claude 橘色、Codex 綠色、Antigravity（agy）藍色，其他的用一般文字顏色。閒置時顏色變淡。
+- **窗格標題**：最左邊放同一個牌子。
+- 有裝 c-spaces 的話，左邊 space 清單裡的機器名稱也用同一個顏色。
+- agent 底下有小幫手（sub-agent）時，點牌子可以收合。
+- 只有一台電腦時不顯示牌子，照舊顯示程式圖示。
+- 側邊欄縮成窄條時沒有牌子，別台機器的 agent 編號用那台機器的顏色。
+
+機器的顏色照名稱順序排，總共四種。加了名稱排在前面的機器，後面的顏色會跟著換。
+
+兩個 mod 是從 herdr 0.1.21 內建的 `agents`、`pane` clone 來改的。herdr 之後更新這兩個內建 mod 時，c-agents、c-pane 不會跟著更新。
 
 ## k-chat：多 agent 討論（fork）
 
@@ -543,6 +560,23 @@ powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
    ```
 
 要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。不要 Git 按鈕的話，刪掉 `c-git` 那個區塊。
+
+### c-agents、c-pane
+
+兩個一起裝，用 c-agents 的安裝程式：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mods\c-agents\install.ps1
+```
+
+安裝程式會複製 c-agents、c-pane，再把目前版面裡的 `"mod": "agents"` 改成 `"c-agents"`、`"mod": "pane"` 改成 `"c-pane"`。現在用的是 herdr 內建版面的話，會先換到 `c-main`。
+
+**手動安裝：**
+
+1. 把 `mods/c-agents/`、`mods/c-pane/` 裡的檔案（`install.ps1` 除外）複製到 `~/.config/herdr-app/mods/` 底下同名的資料夾。
+2. 打開自己的版面 `~/.config/herdr-app/layouts/<版面>.json`，把 `"mod": "agents"` 改成 `"mod": "c-agents"`，`"mod": "pane"` 改成 `"mod": "c-pane"`。不要改 herdr 內建的版面，重開就會還原。
+
+要改回原本的樣子，把版面裡的這兩個名稱改回 `agents`、`pane`。
 
 ### c-mods
 
