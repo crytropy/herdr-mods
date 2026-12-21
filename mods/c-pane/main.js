@@ -6,7 +6,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, machines, props, run, theme, home, layout, window } from "herdr";
+import { panes, machines, props, run, theme, home, layout } from "herdr";
 
 // Match the first visible tab frame, including the active child of a stack.
 function paneFrame(node) {
@@ -35,8 +35,6 @@ const machineColor = (t, name) => {
   const names = machines().map((m) => m.name).filter(Boolean).sort();
   return [t.ansi5, t.ansi6, t.ansi4, t.ansi2][Math.max(0, names.indexOf(name)) % 4];
 };
-// This computer goes by its system; another machine by its name in Herdr.
-const HERE = { windows: "win", macos: "mac", linux: "linux" };
 const machineOf = (address) => (address?.includes("/") ? address.split("/")[0] : null);
 
 // The machine a terminal is on: colored for another machine, gray for this computer.
@@ -44,7 +42,7 @@ function badge(t, machine) {
   const color = machine ? machineColor(t, machine) : t.muted;
   return h_flex().flex_none().min_w(34).max_w(120).h(17).px(5).rounded(4).items_center().justify_center()
     .bg(color + (machine ? "33" : "1f")).text_size(10.5).font_semibold().text_color(color)
-    .child(div().min_w(0).truncate().child(machine ?? HERE[window()?.platform] ?? "local"));
+    .child(div().min_w(0).truncate().child(machine ?? "This"));
 }
 
 function folder(cwd) {
