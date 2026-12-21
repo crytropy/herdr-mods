@@ -14,12 +14,16 @@ Write-Host ''
 $current = @()
 $font = $null
 $off = @()
+$second = @{}
 if (Test-Path $configPath) {
     try {
         $old = Get-Content -Raw -Encoding UTF8 $configPath | ConvertFrom-Json
         $current = @($old.repos)
         $font = $old.font
         if ($old.off) { $off = @($old.off) }
+        # 第二塊面板的 repo 在面板的齒輪裡改，這裡只負責留著。
+        if ($old.repos2) { $second.repos2 = @($old.repos2) }
+        if ($old.off2) { $second.off2 = @($old.off2) }
     } catch { $current = @() }
 }
 
@@ -85,11 +89,11 @@ function Use-OwnLayout {
 Use-OwnLayout
 
 New-Item -ItemType Directory -Force $target | Out-Null
-foreach ($file in 'main.js', 'link.js', 'mod.json', 'jsconfig.json', 'refresh.svg', 'settings.svg') {
+foreach ($file in 'main.js', 'link.js', 'mod.json', 'jsconfig.json', 'refresh.svg', 'settings.svg', 'second.svg', 'close.svg') {
     Copy-Item -Force (Join-Path $PSScriptRoot $file) (Join-Path $target $file)
 }
 
-$config = @{ repos = $repos }
+$config = @{ repos = $repos } + $second
 if ($font) { $config.font = $font }
 # 開關關掉的 repo 照舊關著；全部都關了就全部打開。
 $keepOff = @($off | Where-Object { $repos -contains $_ })
