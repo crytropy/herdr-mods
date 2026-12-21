@@ -37,12 +37,12 @@ const machineColor = (t, name) => {
 };
 const machineOf = (address) => (address?.includes("/") ? address.split("/")[0] : null);
 
-// A terminal's number, for `hc send`: colored for another machine, gray for this computer.
+// A terminal's number, for `hc send`: in its machine's color, yellow for this computer.
 function badge(t, address) {
   const machine = machineOf(address);
-  const color = machine ? machineColor(t, machine) : t.muted;
+  const color = machine ? machineColor(t, machine) : t.ansi3;
   return h_flex().flex_none().min_w(34).max_w(120).h(17).px(5).rounded(4).items_center().justify_center()
-    .bg(color + (machine ? "33" : "1f")).text_size(10.5).font_semibold().text_color(color)
+    .bg(color + "33").text_size(10.5).font_semibold().text_color(color)
     .child(div().min_w(0).truncate().child(address.split("/").at(-1)));
 }
 
