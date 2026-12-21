@@ -72,4 +72,4 @@ if ($new -ne $text) {
 
 Write-Host ''
 Write-Host '完成。' -ForegroundColor Green
-Write-Host '加過別台機器的話，agent 前面和窗格標題會出現機器的牌子。只有一台電腦時，畫面跟原本一樣，只有 agent 名稱會上色。'
+Write-Host 'agent 名稱後面和窗格標題會出現編號，agent 名稱會上色。加過別台機器的話，agent 前面還會出現機器的牌子。'

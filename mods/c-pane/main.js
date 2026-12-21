@@ -1,6 +1,6 @@
 // A pane's header, for layouts that frame their panes:
 //   { "tab": "active", "pane": { "header": { "content": { "mod": "c-pane" } } } }
-// Shows the machine once there is more than one, the program's icon (the app's program table), the agent's name or
+// Shows the terminal's number in its machine's color, the program's icon (the app's program table), the agent's name or
 // the terminal's title, the folder, and the agent's status; buttons split, zoom and close
 // this pane. Props from the app: { pane, terminal }. Click: focus the pane.
 
@@ -37,12 +37,13 @@ const machineColor = (t, name) => {
 };
 const machineOf = (address) => (address?.includes("/") ? address.split("/")[0] : null);
 
-// The machine a terminal is on: colored for another machine, gray for this computer.
-function badge(t, machine) {
+// A terminal's number, for `hc send`: colored for another machine, gray for this computer.
+function badge(t, address) {
+  const machine = machineOf(address);
   const color = machine ? machineColor(t, machine) : t.muted;
   return h_flex().flex_none().min_w(34).max_w(120).h(17).px(5).rounded(4).items_center().justify_center()
     .bg(color + (machine ? "33" : "1f")).text_size(10.5).font_semibold().text_color(color)
-    .child(div().min_w(0).truncate().child(machine ?? "This"));
+    .child(div().min_w(0).truncate().child(address.split("/").at(-1)));
 }
 
 function folder(cwd) {
@@ -94,7 +95,7 @@ export default class Pane extends View {
       .text_size(12)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
-      .when(Boolean(p.terminal) && machines().some((m) => m.name), (el) => el.child(badge(t, machineOf(p.terminal))))
+      .when(Boolean(p.terminal), (el) => el.child(badge(t, p.terminal)))
       .when(Boolean(pic), (el) => el.child(pic))
       .child(div().flex_none().truncate().max_w(260).font_medium().text_color(t.foreground).child(name))
       .child(div().flex_1().truncate().text_color(t.dim).child(folder(p.cwd)))
