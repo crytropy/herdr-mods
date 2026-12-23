@@ -1,5 +1,5 @@
-// Limit toasts for the Agent Usage panel (github.com/senna-lang/herdr-agent-usage, MIT).
-// The panel is not always shown, so this bar asks the panel's usagebar program which toasts are due.
+// Limit toasts for the usage panel (c-usage). The panel is not always shown, so this bar asks
+// the panel's usagebar program (github.com/senna-lang/herdr-agent-usage) which toasts are due.
 import { exec, home, appHome, readTextFile, agents, panes, notify } from "herdr";
 
 // Herdr's program keys that usagebar calls something else.
@@ -8,7 +8,7 @@ const AGENT_IDS = { antigravity: "agy", "cursor-agent": "cursor" };
 // Where the panel keeps its program and config: its own local.json, else usagebar's defaults.
 async function paths() {
   let local = {};
-  try { local = JSON.parse((await readTextFile(`${appHome()}/mods/agent-usage/local.json`)) ?? "{}"); } catch { /* defaults */ }
+  try { local = JSON.parse((await readTextFile(`${appHome()}/mods/c-usage/local.json`)) ?? "{}"); } catch { /* defaults */ }
   return { binary: `${home()}/.local/bin/usagebar`, configDir: `${home()}/.config/agent-usage`, ...local };
 }
 

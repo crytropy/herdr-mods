@@ -1,0 +1,341 @@
+// How much of each coding-agent subscription is used, as a panel in the right column.
+// Forked from the Agent Usage panel of github.com/senna-lang/herdr-agent-usage (MIT, see LICENSE).
+//
+// Data comes from that project's usagebar program: `collect --format v1 --all`, every
+// 15 s while the panel shows and every 60 s while hidden. Limit toasts are posted by c-tabs.
+// `watchFiles` are exact Claude cache files: the parent folder is watched and
+// a change counts only when that file's content changes. `watchDirs` are Codex
+// sessions trees. Paths come from local.json next to this file (written by
+// install.ps1), else the defaults below.
+// The pure data-to-display logic lives in ./model.js; Antigravity's rows in ./agy.js.
+//
+// Unlike the original: every allowed account always shows, the panel has no buttons,
+// bars fill as a limit is used up, there is no run-out line, and Antigravity lists
+// Gemini's 5 h and 7 d windows.
+
+import { View, div, svg, image } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import * as herdr from "herdr";
+import { exec, home, appHome, readTextFile, watchFolder, agents, panes, layout, props as viewProps, theme, settings } from "herdr";
+import { usageVisible } from "./layout-visibility.js";
+import { agyQuotaPath, agyWindows } from "./agy.js";
+import {
+  hostIconSpec, bandColors, fillWidth, windowTagWidth, quotaWindowRows, openPanes, groupAccounts, groupName, accountTitle, hint, percentWord,
+  shareLine, accountShareLines, apiWindowParts, apiModelsText, noDataText, metaText, calloutParts,
+  lowCacheText, emptyStateTitle, quotaPolicyTitle, footerText, errorText,
+  usagebarCommand,
+} from "./model.js";
+
+const VISIBLE_MS = 15000;
+const HIDDEN_EVERY = 4; // ticks: 60 s while hidden
+const WATCH_DEBOUNCE_MS = 3000;
+
+function parentDir(file) {
+  const i = Math.max(String(file).lastIndexOf("/"), String(file).lastIndexOf("\\"));
+  return i <= 0 ? String(file) : String(file).slice(0, i);
+}
+// The monospace face of the user's terminal, for tags and code.
+const monoFont = () => settings().font_family ?? "JetBrains Mono";
+
+export default class AgentUsage extends View {
+  init(_props, cx) {
+    this.layoutInstance = viewProps()?.layoutInstance;
+    this.report = null; this.agy = null; this.error = null; this.busy = false; this.updatedAt = null;
+    this.watching = new Set(); this.watchedFiles = new Map(); this.fingerprints = new Map();
+    this.lastWatchRefresh = 0; this.watchTrailing = false; this.watchDeadline = 0;
+    this.rerun = false; this.tick = 0;
+    this.paths = { binary: `${home()}/.local/bin/usagebar`, configDir: `${home()}/.config/agent-usage` };
+    cx.spawn(async (cx) => {
+      try {
+        const local = JSON.parse((await readTextFile(`${appHome()}/mods/c-usage/local.json`)) ?? "{}");
+        this.paths = { ...this.paths, ...local };
+      } catch { /* defaults */ }
+      this.refresh(cx);
+    });
+    cx.timer.every(VISIBLE_MS, (cx) => {
+      this.tick += 1;
+      if (this.tick % HIDDEN_EVERY === 0 || this.shown()) this.refresh(cx);
+    });
+    // No one-shot timer in the host. This tick launches a trailing watch refresh
+    // once its debounce deadline has passed, without bypassing the hidden cadence.
+    cx.timer.every(WATCH_DEBOUNCE_MS, (cx) => this.pumpWatch(cx));
+  }
+
+  shown() {
+    const root = layout();
+    return usageVisible(root, this.layoutInstance, root?.options && herdr.layoutOptions?.());
+  }
+
+  usagebar(args) {
+    const { command, args: argv } = usagebarCommand(this.paths, args);
+    return exec(command, argv);
+  }
+
+  // One collect at a time. A request during one queues a single rerun, run from finally.
+  // `--all` lists every allowed account, not only those with an open pane.
+  refresh(cx) {
+    if (this.busy) { this.rerun = true; return; }
+    this.busy = true; this.rerun = false;
+    const panesArg = JSON.stringify(openPanes(agents(), panes()));
+    cx.spawn(async (cx) => {
+      try {
+        const r = await this.usagebar(["collect", "--format", "v1", "--all", "--panes", panesArg]);
+        if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || `usagebar exited ${r.code}`);
+        const report = JSON.parse(r.stdout);
+        if (report.version !== 1) throw new Error(`unsupported usagebar report version ${report.version}`);
+        // agy's 5-hour bucket, which usagebar leaves out (./agy.js).
+        let agy = null;
+        try { agy = JSON.parse((await readTextFile(agyQuotaPath(home()))) ?? "null"); } catch { /* no 5-hour row */ }
+        this.report = report; this.agy = agy; this.error = null; this.updatedAt = Date.now();
+        this.watch(report, cx);
+      } catch (e) {
+        this.error = errorText(e?.message ?? e, this.paths.binary, home());
+      } finally {
+        this.busy = false;
+        if (this.rerun) this.refresh(cx);
+        else this.pumpWatch(cx);
+        cx.notify();
+      }
+    });
+    cx.notify();
+  }
+
+  // Hidden watches wait for the 60 s timer. Visible ones refresh, coalescing
+  // while a collect is in flight or inside the debounce window without dropping the last one.
+  requestWatchRefresh(cx) {
+    if (!this.shown()) return;
+    const now = Date.now();
+    // A busy collect holds a watch event to the debounce deadline, so an early finish cannot rerun it.
+    if (this.busy || now - this.lastWatchRefresh < WATCH_DEBOUNCE_MS) {
+      this.watchTrailing = true;
+      this.watchDeadline = this.lastWatchRefresh + WATCH_DEBOUNCE_MS;
+      return;
+    }
+    this.lastWatchRefresh = now;
+    this.watchTrailing = false;
+    this.refresh(cx);
+  }
+
+  pumpWatch(cx) {
+    if (!this.watchTrailing || this.busy || Date.now() < this.watchDeadline || !this.shown()) return;
+    this.watchTrailing = false;
+    this.lastWatchRefresh = Date.now();
+    this.refresh(cx);
+  }
+
+  // Parent folders of exact cache files, plus Codex sessions trees.
+  // A folder that can't be watched just leaves the timer in charge.
+  watch(report, cx) {
+    const files = Array.isArray(report?.watchFiles) ? report.watchFiles : [];
+    const dirs = Array.isArray(report?.watchDirs) ? report.watchDirs : [];
+    const parents = new Set();
+    for (const file of files) {
+      if (!file) continue;
+      const parent = parentDir(file);
+      parents.add(parent);
+      const group = this.watchedFiles.get(parent) ?? new Set();
+      group.add(file);
+      this.watchedFiles.set(parent, group);
+      this.armFiles(parent, cx);
+    }
+    for (const dir of dirs) {
+      if (dir && !parents.has(dir)) this.armDir(dir, cx);
+    }
+  }
+
+  armFiles(parent, cx) {
+    if (this.watching.has(parent)) return;
+    this.watching.add(parent);
+    cx.spawn(async (cx) => {
+      try {
+        await this.seedFingerprints(parent);
+        if (await this.fingerprintsChanged(parent)) this.requestWatchRefresh(cx);
+        for (;;) {
+          await watchFolder(parent);
+          if (await this.fingerprintsChanged(parent)) this.requestWatchRefresh(cx);
+        }
+      } catch { this.watching.delete(parent); }
+    });
+  }
+
+  armDir(dir, cx) {
+    const key = `dir:${dir}`;
+    if (this.watching.has(key)) return;
+    this.watching.add(key);
+    cx.spawn(async (cx) => {
+      try {
+        for (;;) {
+          await watchFolder(dir);
+          this.requestWatchRefresh(cx);
+        }
+      } catch { this.watching.delete(key); }
+    });
+  }
+
+  async seedFingerprints(parent) {
+    for (const file of this.watchedFiles.get(parent) ?? []) this.fingerprints.set(file, await readTextFile(file));
+  }
+
+  async fingerprintsChanged(parent) {
+    let changed = false;
+    for (const file of this.watchedFiles.get(parent) ?? []) {
+      const next = await readTextFile(file);
+      if (next !== this.fingerprints.get(file)) { this.fingerprints.set(file, next); changed = true; }
+    }
+    return changed;
+  }
+
+  render(cx) {
+    const t = theme(), now = Date.now(), groups = groupAccounts(this.report);
+    // Antigravity lists Gemini's 5 h and 7 d rows, without the third-party bucket.
+    for (const g of groups) {
+      if (g.family === "agy") g.members = g.members.map((p) => ({ ...p, windows: agyWindows(p.windows, this.agy, now, this.report?.limitPercent) }));
+    }
+    const api = this.report?.apiUsage ?? [];
+    const count = groups.reduce((n, g) => n + g.members.length, 0);
+    const hasRows = count > 0 || api.length > 0;
+    // Only a recognized quota-policy note, and only when PAYG is all that is shown.
+    const quotaTitle = count === 0 && api.length > 0 ? quotaPolicyTitle(this.report) : "";
+    return v_flex().id("c-usage").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border)
+      .text_color(t.foreground).text_size(13)
+      .child(this.header(t, count))
+      .when(Boolean(this.error), (el) => el.child(div().px(14).py(6).text_size(11.5).text_color(t.ansi1).border_b(1).border_color(t.border).child(this.error)))
+      .child(!hasRows ? this.empty() : v_flex().id("c-usage-list").flex_1().min_h(0).overflow_y_scrollbar()
+        .when(Boolean(quotaTitle), (el) => el.child(div().px(14).py(6).text_size(11.5).text_color(t.ansi1).child(quotaTitle)))
+        .children([
+          ...groups.map((g, i) => this.group(g, i, t, now)),
+          ...api.map((a, i) => this.apiBlock(a, groups.length + i, t)),
+        ])
+        .when((this.report?.lowCachePanes ?? []).length > 0, (el) => el.child(div().px(14).py(8).text_size(11.5).text_color(t.ansi1)
+          .child(lowCacheText(this.report)))))
+      .child(this.footer(t));
+  }
+
+  header(t, count) {
+    return h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(div().font_semibold().child("Agent Usage"))
+      .when(count > 0, (el) => el.child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted)
+        .child(`${count} ${count === 1 ? "account" : "accounts"}`)));
+  }
+
+  icon(family, t, size = 16) {
+    const f = hostIconSpec(family);
+    return f.tint ? svg(f.icon).size(size).flex_none().text_color(t.foreground) : image(f.icon).size(size).flex_none();
+  }
+
+  group(g, index, t, now) {
+    const first = g.members[0] ?? {}, grouped = g.members.length > 1;
+    const name = groupName(g);
+    const heading = h_flex().h(34).gap(9).items_center()
+      .child(this.icon(g.family, t))
+      .child(div().font_semibold().child(name))
+      .when(!grouped && Boolean(first.planType), (el) => el.child(div().text_color(t.muted).child(`· ${first.planType}`)))
+      .child(div().flex_1())
+      .child(div().text_size(grouped ? 12 : 11).text_color(t.dim).max_w(240).truncate()
+        .child(grouped ? `${g.members.length} accounts` : hint(first, home(), this.report?.providers)));
+    return v_flex().id(`group-${index}`).px(14).pt(6).pb(10).when(index > 0, (el) => el.border_t(1).border_color(t.border))
+      .child(heading)
+      .children(g.members.map((p) => this.account(p, grouped, t, now)));
+  }
+
+  account(p, grouped, t, now) {
+    const bands = bandColors(t);
+    const stale = p.status === "stale";
+    const word = percentWord(this.report);
+    const rows = [];
+    if (grouped) {
+      rows.push(h_flex().h(26).gap(5).items_center().text_size(12.5)
+        .child(div().font_medium().child(accountTitle(p)))
+        .when(Boolean(p.planType), (el) => el.child(div().text_color(t.muted).child(`· ${p.planType}`)))
+        .child(div().flex_1())
+        .child(div().text_size(11).text_color(t.dim).max_w(240).truncate().child(hint(p, home(), this.report?.providers))));
+    }
+    const windows = quotaWindowRows(p.windows);
+    const tagW = windowTagWidth(windows);
+    for (const { window: w, heading, tag } of windows) {
+      if (heading) {
+        rows.push(div().pt(4).text_size(12).font_medium().text_color(t.muted).truncate()
+          .when(stale, (el) => el.opacity(0.45)).child(heading));
+      }
+      const band = bands[w.band] ?? t.muted;
+      rows.push(h_flex().h(22).gap(8).items_center().when(stale, (el) => el.opacity(0.45))
+        .child(div().w(tagW).flex_none().font_family(monoFont()).text_size(11.5).text_color(t.muted).child(tag))
+        .child(div().flex_1().min_w(0).h(6).rounded(3).bg(band + "26")
+          .child(div().h_full().rounded(3).bg(band).w(fillWidth(w))))
+        .child(div().w(62).flex_none().text_right().text_size(12).text_color(band).child(`${w.displayPercent}% ${word}`))
+        .child(div().w(54).flex_none().text_right().text_size(11.5).text_color(t.dim).child(w.resetIn)));
+    }
+    // Hidden unless local.json sets "showPaneShare": true (the per-pane split is noisy).
+    // Each indexed profile keeps its own line.
+    for (const share of accountShareLines(this.report?.providers, p, this.paths.showPaneShare)) {
+      rows.push(this.shareRow(share, t));
+    }
+    if (p.currentLoginEmail) {
+      const caveat = p.windows.length ? " · not used to match quota" : "";
+      rows.push(div().py(2).text_size(11).text_color(t.dim).child(`Current login: ${p.currentLoginEmail}${caveat}`));
+    }
+    if (p.status === "no-data") {
+      rows.push(div().py(3).text_size(12).text_color(t.dim).child(noDataText(p, home())));
+      return v_flex().pl(25).when(grouped, (el) => el.pt(4)).children(rows);
+    }
+    // The boxed callout is for something the user must fix (a login).
+    if (p.status === "needs-login" && p.note) rows.push(this.callout(p.note, t));
+    else if (p.note && !stale) rows.push(div().py(2).text_size(11.5).text_color(t.dim).child(p.note));
+    rows.push(div().py(2).text_size(11).text_color(stale ? t.ansi3 : t.dim).child(metaText(p, now, home())));
+    return v_flex().pl(25).when(grouped, (el) => el.pt(4)).children(rows);
+  }
+
+  // One pane-share line. The tag and the amounts stay in separate text nodes.
+  shareRow(share, t) {
+    return h_flex().gap(6).py(2).items_start().text_size(11.5)
+      .child(div().flex_none().text_color(t.dim).child(share.tag))
+      .child(div().flex_1().min_w(0).text_color(t.muted).child(share.text));
+  }
+
+  // A note with the command to run drawn as code (`grok login`).
+  callout(note, t) {
+    const parts = calloutParts(note);
+    return h_flex().my(4).px(10).py(7).gap(0).flex_wrap().items_center().rounded(7).bg("#ffffff08").border_1().border_color(t.border)
+      .text_size(12).text_color(t.muted)
+      // Words are separate items so a long note wraps around the code.
+      .children(parts.flatMap((part, i) => (i % 2
+        ? [div().mr(4).px(4).rounded(4).bg(t.raised).text_color(t.foreground).font_family(monoFont()).child(part)]
+        : part.split(/\s+/).filter(Boolean).map((word) => div().mr(4).child(word)))));
+  }
+
+  apiBlock(a, index, t) {
+    const rows = [];
+    for (const w of a.windows ?? []) {
+      const parts = apiWindowParts(w, a.hasCost);
+      rows.push(h_flex().h(22).gap(8).items_center()
+        .child(div().w(24).flex_none().font_family(monoFont()).text_size(11.5).text_color(t.muted).child(parts.tag))
+        .child(div().flex_1().min_w(0).text_size(12).text_color(t.muted).child(parts.tokens))
+        .when(Boolean(parts.cost), (el) => el.child(div().flex_none().text_size(12).text_color(t.foreground).child(parts.cost))));
+    }
+    const models = apiModelsText(a.models);
+    if (models) {
+      rows.push(h_flex().gap(6).py(2).items_start().text_size(11.5)
+        .child(div().flex_none().text_color(t.dim).child("models"))
+        .child(div().flex_1().min_w(0).text_color(t.muted).child(models)));
+    }
+    const share = shareLine(a, this.paths.showPaneShare);
+    if (share) rows.push(this.shareRow(share, t));
+    return v_flex().id(`api-${a.backendId ?? index}`).px(14).pt(6).pb(10)
+      .when(index > 0, (el) => el.border_t(1).border_color(t.border))
+      .child(h_flex().h(34).gap(9).items_center()
+        .child(this.icon(a.family, t))
+        .child(div().font_semibold().child(a.label ?? "")))
+      .children(rows.map((row) => v_flex().pl(25).child(row)));
+  }
+
+  empty() {
+    return v_flex().flex_1().min_h(0).items_center().justify_center().gap(6).px(24)
+      .child(div().font_semibold().text_size(14).child(emptyStateTitle(this.report, this.error, true)));
+  }
+
+  // Only the update time: the panel rereads on its own, so it has no refresh control.
+  footer(t) {
+    return h_flex().h(40).flex_none().px(14).gap(8).items_center().border_t(1).border_color(t.border).text_size(11.5).text_color(t.dim)
+      .child(div().flex_1().min_w(0).truncate().child(footerText(this.updatedAt, this.busy, VISIBLE_MS)));
+  }
+}
