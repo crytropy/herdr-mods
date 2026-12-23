@@ -26,7 +26,7 @@
 | [c-issue](#c-issuegithub-issue-面板) | 右側面板，列出指定 repo 的 open issue，子票排在母票下面，標出被擋住的 issue。可以拖曳排序、做數字記號、點開看內文。 |
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 讓 `Ctrl+V` 也能把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）貼給 Claude Code。只能在 Windows 用。 |
-| [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。 |
+| [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。版面裡有 agent-usage 面板時，再多一顆「用量」按鈕。 |
 | [c-agents、c-pane](#c-agentsc-pane標出在哪台機器) | 左邊的 agent 清單加上機器的牌子（這台是 `This`，別台是它的名字），名稱底下顯示標題。窗格標題加上編號，別台機器有自己的顏色。agent 名稱照程式上色，例如 Claude 是橘色。 |
 | [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
 | [c-md](#c-mdmarkdown-檢視編輯) | 在終端機裡 `Ctrl+點` 一個 `.md` 路徑，右邊開一個窗格顯示排好版的內容，檔案一改就跟著更新。可以切到編輯模式直接改。 |
@@ -182,6 +182,19 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 版面裡有 [c-note](#c-note筆記本) 面板時，Git 按鈕左邊還會多一顆「筆記」按鈕，用來收起、打開筆記面板。
 
 版面裡有 c-pr 或 c-issue 面板時，最右邊會多一顆「GitHub」按鈕，點一下把兩個面板一起收起來，再點一下打開。面板打開時按鈕是亮的，重開 herdr 也會記得。
+
+### 用量按鈕（agent-usage）
+
+版面的 `panel-body` 裡有 [agent-usage](https://github.com/senna-lang/herdr-agent-usage) 面板時，GitHub 按鈕左邊多一顆「用量」按鈕。點一下在右邊打開面板（跟 Files 同一個位置），再點一次關掉。面板列出 Claude、Antigravity 等訂閱額度還剩多少、什麼時候重置。
+
+agent-usage 是別人寫的 mod，不在這個 repo，要另外裝（見[安裝](#c-tabsc-spaces)）。c-tabs 只做兩件事：
+
+- 顯示按鈕。
+- 每 15 秒問一次面板的 `usagebar` 程式有沒有額度警告，有就跳通知。視窗在背景時改成每 60 秒問一次。預設在額度剩 50%、20%、10%、5% 時各跳一次，點通知會打開面板。
+
+`usagebar` 會讀各家 agent 放在家目錄的登入資料和用量紀錄，有些供應商還會連到它們的用量 API。
+
+版面裡沒有 agent-usage 區塊時，不顯示按鈕，也不會執行 `usagebar`。
 
 ## c-agents、c-pane：標出在哪台機器
 
@@ -585,6 +598,40 @@ powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
    ```
 
 要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。不要 Git 按鈕的話，刪掉 `c-git` 那個區塊。
+
+**要用量按鈕的話**（Windows）：
+
+1. 到 [herdr-agent-usage 的 Releases](https://github.com/senna-lang/herdr-agent-usage/releases) 下載 `usagebar-windows-amd64.exe` 和 `SHA256SUMS`，核對 SHA-256 後存成 `~/.local/bin/usagebar.exe`。
+2. 把那個 repo 的 `app/mods/agent-usage/` 裡的 `main.js`、`model.js`、`layout-visibility.js`、`mod.json`、`usage.svg` 複製到 `~/.config/herdr-app/mods/agent-usage/`。
+3. 在同一個資料夾放兩個檔案。`local.json`，路徑換成自己的：
+
+   ```json
+   {
+     "binary": "C:/Users/<你>/.local/bin/usagebar.exe",
+     "configDir": "C:/Users/<你>/.config/herdr-app/mods/agent-usage"
+   }
+   ```
+
+   `config.toml`：
+
+   ```toml
+   [notify]
+   delivery = "external"
+
+   [ui]
+   providers = ["claude", "agy"]
+   ```
+
+   `delivery = "external"` 讓通知交給 c-tabs 跳。`providers` 是要看哪幾家，不寫就是全部。
+4. 在版面的 `panel-body` 的 `children` 加一個區塊：
+
+   ```json
+   { "id": "usage", "type": "block", "content": { "mod": "agent-usage" } }
+   ```
+
+macOS、Linux 用那個 repo 的 `scripts/herdr-app-install.sh install` 安裝（需要 Go）。它會多裝一個自己的 `agent-usage` 版面，不用切過去，做第 4 步就好。
+
+不要用量按鈕的話，刪掉 `usage` 那個區塊。
 
 ### c-agents、c-pane
 
