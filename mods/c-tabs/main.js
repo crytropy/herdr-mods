@@ -49,8 +49,8 @@ function findMod(node, mod) {
   return null;
 }
 
-// The Agent Usage panel, when the side panel holds one (the agent-usage mod is installed apart).
-const usageBlock = (root) => find(root, "panel-body")?.children?.find(n => n.content?.mod === "agent-usage") ?? null;
+// The usage panel (c-usage), when the side panel holds one.
+const usageBlock = (root) => find(root, "panel-body")?.children?.find(n => n.content?.mod === "c-usage") ?? null;
 
 // Show one child of the side panel's stack (the panel itself may be hidden).
 const showPanel = (child) => { run("layout.select", { stack: "panel-body", child }); run("layout.show", { id: "panel" }); };
@@ -265,7 +265,7 @@ export default class Tabs extends View {
       .when(hasGit, el => el.child(panelButton("c-git", gitLabel, "mods/c-git/branch.svg")))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-      .when(Boolean(usage), el => el.child(panelButton(usage.id, "用量", "mods/agent-usage/usage.svg")))
+      .when(Boolean(usage), el => el.child(panelButton(usage.id, "用量", "mods/c-usage/usage.svg")))
       .when(github.length > 0, el => el.child(githubButton()))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/c-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/c-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))

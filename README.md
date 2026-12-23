@@ -26,12 +26,13 @@
 | [c-issue](#c-issuegithub-issue-面板) | 右側面板，列出指定 repo 的 open issue，子票排在母票下面，標出被擋住的 issue。可以拖曳排序、做數字記號、點開看內文。 |
 | [c-shot](#c-shot標記位置) | 在 herdr 畫面上指出位置或框選範圍，複製區塊資訊或截圖，貼給 Claude。 |
 | [c-clip](#c-clip貼上外部截圖) | 讓 `Ctrl+V` 也能把剪貼簿裡的截圖（Snipaste、`Win+Shift+S`）貼給 Claude Code。只能在 Windows 用。 |
-| [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。版面裡有 agent-usage 面板時，再多一顆「用量」按鈕。 |
+| [c-tabs、c-spaces](#c-tabsc-spaces分頁的-x-改成收起) | 分頁的 X 改成收起分頁，session 繼續跑。左邊的 space 用藍點標出有收起的分頁，點一下叫回來。兩個一起裝。分頁列還多一個 Git 按鈕（c-git），顯示分支、worktree 數量和還沒 commit 的檔案。版面裡有 c-usage 面板時，再多一顆「用量」按鈕。 |
 | [c-agents、c-pane](#c-agentsc-pane標出在哪台機器) | 左邊的 agent 清單加上機器的牌子（這台是 `This`，別台是它的名字），名稱底下顯示標題。窗格標題加上編號，別台機器有自己的顏色。agent 名稱照程式上色，例如 Claude 是橘色。 |
 | [c-mods](#c-modsmod-管理) | 左下角 Settings 上面多一排 Mods，打開列出你自己裝的 mod，可以切換使用中／停止、刪除、開啟路徑。repo 有新版時亮點提示，按一下更新。 |
 | [c-md](#c-mdmarkdown-檢視編輯) | 在終端機裡 `Ctrl+點` 一個 `.md` 路徑，右邊開一個窗格顯示排好版的內容，檔案一改就跟著更新。可以切到編輯模式直接改。 |
 | [c-note](#c-note筆記本) | 右側筆記本面板。新增、打字自動存檔、刪除會先放進垃圾桶。每則筆記是一個 `.md` 檔。 |
 | [c-sys](#c-syscpu記憶體用量) | 最下面狀態列的右邊，顯示這台電腦的 CPU 和記憶體用量，每秒更新。Windows、macOS 可用。 |
+| [c-usage](#c-usageagent-用量面板fork) | 右側面板，列出 Claude、Antigravity 等訂閱額度用了多少、多久後重置，快用完時跳通知。fork 自 [senna-lang/herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage)。 |
 | [k-chat](#k-chat多-agent-討論fork) | 找幾個 space 的 agent 一起討論，由一個主席 agent 決定誰發言；也可以只跟一個 agent 一對一聊。fork 自 [kirinchen/herdr-essentials](https://github.com/kirinchen/herdr-essentials/tree/main/k-chat)。 |
 
 安裝方式在最下面的[安裝](#安裝)。
@@ -183,18 +184,16 @@ c-menu 跟著 c-tabs 的安裝程式一起裝。
 
 版面裡有 c-pr 或 c-issue 面板時，最右邊會多一顆「GitHub」按鈕，點一下把兩個面板一起收起來，再點一下打開。面板打開時按鈕是亮的，重開 herdr 也會記得。
 
-### 用量按鈕（agent-usage）
+### 用量按鈕（c-usage）
 
-版面的 `panel-body` 裡有 [agent-usage](https://github.com/senna-lang/herdr-agent-usage) 面板時，GitHub 按鈕左邊多一顆「用量」按鈕。點一下在右邊打開面板（跟 Files 同一個位置），再點一次關掉。面板列出 Claude、Antigravity 等訂閱額度還剩多少、什麼時候重置。
+版面的 `panel-body` 裡有 [c-usage](#c-usageagent-用量面板fork) 面板時，GitHub 按鈕左邊多一顆「用量」按鈕。點一下在右邊打開面板（跟 Files 同一個位置），再點一次關掉。
 
-agent-usage 是別人寫的 mod，不在這個 repo，要另外裝（見[安裝](#c-tabsc-spaces)）。c-tabs 只做兩件事：
+c-usage 要另外裝。c-tabs 替它做兩件事：
 
 - 顯示按鈕。
 - 每 15 秒問一次面板的 `usagebar` 程式有沒有額度警告，有就跳通知。視窗在背景時改成每 60 秒問一次。預設在額度剩 50%、20%、10%、5% 時各跳一次，點通知會打開面板。
 
-`usagebar` 會讀各家 agent 放在家目錄的登入資料和用量紀錄，有些供應商還會連到它們的用量 API。
-
-版面裡沒有 agent-usage 區塊時，不顯示按鈕，也不會執行 `usagebar`。
+版面裡沒有 c-usage 區塊時，不顯示按鈕，也不會執行 `usagebar`。
 
 ## c-agents、c-pane：標出在哪台機器
 
@@ -351,6 +350,104 @@ herdr 連了好幾台機器時，一眼看出每個 agent 和窗格在哪一台�
 ```
 
 單位是毫秒，可以填 250 到 60000，不放這個檔就是 1000。macOS 以整秒為單位，不到 1 秒的當 1 秒。存檔後幾秒內套用，不用重開 herdr。
+
+## c-usage：agent 用量面板（fork）
+
+**來源**：fork 自 senna 的 [senna-lang/herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage) 的 [`app/mods/agent-usage/`](https://github.com/senna-lang/herdr-agent-usage/tree/0f42163467ff80f463e4596ef536ecc673f7a331/app/mods/agent-usage)，commit [`0f42163`](https://github.com/senna-lang/herdr-agent-usage/tree/0f42163467ff80f463e4596ef536ecc673f7a331)（v0.5.33）。授權是 MIT，全文在 [`mods/c-usage/LICENSE`](mods/c-usage/LICENSE)。
+
+右邊的側邊面板（跟 Files 同一個位置），列出各家 coding agent 的訂閱額度用了多少：
+
+- 每個額度一行：時間範圍（`5h`、`7d`）、進度條、`48% used`、多久後重置（`4d 0h`）。
+- 進度條是用掉多少，滿格就是用完。顏色看剩餘量：剩 50% 以上綠色，25% 以上黃色，再低紅色。
+- 每個帳號底下一行小字：數字從哪來、多久前更新。
+- 面板打開時每 15 秒更新一次，收起來時每 60 秒。
+- 額度剩 50%、20%、10%、5% 時各跳一次通知，點通知會打開面板。面板沒打開也會跳。
+
+用分頁列的「用量」按鈕打開。按鈕和通知是 [c-tabs](#用量按鈕c-usage) 做的，要 0.5.0 以上。
+
+數字都來自原作的 `usagebar` 程式，安裝程式會下載它。它讀各家 agent 放在家目錄的登入資料和用量紀錄，有些供應商還會連到它們的用量 API：
+
+- **Claude**：讀 Claude Code 寫在 `~/.claude.json` 的用量，不連網。Claude Code 多久更新一次，這裡就多久更新一次。
+- **Antigravity**：讀 agy 狀態列留下的資料，不連網。要先[接上 agy 的狀態列](#接上-agy-的狀態列)。agy 超過 4 小時沒動，這一塊會變成沒有資料。
+- 其他（Codex、OpenCode、Grok、Kilo、Devin）沒有試過，說明看原作的 README。
+
+預設只看 Claude 和 Antigravity。要改的話，編輯 `~/.config/herdr-app/mods/c-usage/config.toml`：
+
+- `providers`：要看哪幾家。拿掉這行就是全部。
+- `limit_percent`：`"used"` 顯示用掉多少，`"remaining"` 顯示剩多少。通知的文字跟著變；進度條不變，一律是用掉多少。
+
+跟原作不同的地方：
+
+- 只留面板。原作另外帶一個版面和它自己的 tabs、agents 兩個 mod，這裡不用；按鈕和通知交給 c-tabs。
+- 固定列出所有允許的帳號。原作預設只列現在有開窗格的 agent，要按 All 才看得到全部。
+- 面板上沒有按鈕。原作有 Open panes / All、Full / Compact、Refresh。
+- 進度條固定是用掉多少。原作的條子跟著數字走，數字是剩多少時，條子也是剩多少。
+- 拿掉「empty in ~3d 4h」那行預估。
+- Antigravity 列 Gemini 的 5 小時和每週額度。原作列 Gemini 每週和第三方模型每週；5 小時額度 `usagebar` 不讀，這裡另外從 agy 的狀態列拿。
+- `usagebar` 的設定放在 mod 資料夾裡。原作放在 `~/.config/agent-usage/`。
+
+### 接上 agy 的狀態列
+
+agy 只把額度交給它的狀態列腳本（`/statusline` 設的那支），所以要在那支腳本裡把資料轉出來。Python 腳本的話加這一段：
+
+```python
+import json, os, subprocess, time
+
+HOME = os.path.expanduser("~")
+USAGEBAR = os.path.join(HOME, ".local", "bin", "usagebar.exe" if os.name == "nt" else "usagebar")
+USAGEBAR_CONFIG = os.path.join(HOME, ".config", "herdr-app", "mods", "c-usage")
+QUOTA_FILE = os.path.join(HOME, ".gemini", "antigravity-cli", "agy_quota.json")
+
+
+def feed_usagebar(raw):
+    """每週額度：把 agy 給的同一份資料丟給 usagebar，在背景跑，不等它。"""
+    if not raw.strip() or not os.path.isfile(USAGEBAR):
+        return
+    try:
+        proc = subprocess.Popen(
+            [USAGEBAR, "--config-dir", USAGEBAR_CONFIG, "antigravity-statusline"],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        proc.stdin.write(raw.encode("utf-8"))
+        proc.stdin.close()
+    except Exception:
+        pass
+
+
+def save_quota(data):
+    """5 小時額度：usagebar 不讀，另外存成面板會讀的檔。內容沒變就不重寫。"""
+    quota = data.get("quota")
+    if not isinstance(quota, dict) or not quota:
+        return
+    buckets = {
+        key: {k: entry[k] for k in ("remaining_fraction", "reset_time") if k in entry}
+        for key, entry in quota.items() if isinstance(entry, dict)
+    }
+    try:
+        try:
+            with open(QUOTA_FILE, encoding="utf-8") as f:
+                if json.load(f).get("quota") == buckets:
+                    return
+        except Exception:
+            pass
+        with open(QUOTA_FILE + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"updated_at_ms": int(time.time() * 1000), "quota": buckets}, f)
+        os.replace(QUOTA_FILE + ".tmp", QUOTA_FILE)
+    except Exception:
+        pass
+```
+
+腳本讀完 agy 從標準輸入給的 JSON 後，呼叫這兩個函式：`raw` 是原始文字，`data` 是 `json.loads(raw)` 的結果。
+
+```python
+feed_usagebar(raw)
+save_quota(data)
+```
+
+- 沒有自己的狀態列腳本的話，要先寫一支。`/statusline` 設了自訂腳本，會取代 agy 內建的狀態列。
+- 每週額度要等 agy 裡有對話（送出第一句話）才會出現，5 小時額度一開 agy 就有。
+- 5 小時額度還沒用過時不顯示倒數。agy 這時回報的重置時間只是「現在往後 5 小時」。
 
 ## 檔案總管右鍵開啟（Windows）
 
@@ -599,39 +696,7 @@ powershell -ExecutionPolicy Bypass -File mods\c-tabs\install.ps1
 
 要改回原本的樣子，把版面裡的這兩個名稱改回 `tabs`、`spaces`。不要 Git 按鈕的話，刪掉 `c-git` 那個區塊。
 
-**要用量按鈕的話**（Windows）：
-
-1. 到 [herdr-agent-usage 的 Releases](https://github.com/senna-lang/herdr-agent-usage/releases) 下載 `usagebar-windows-amd64.exe` 和 `SHA256SUMS`，核對 SHA-256 後存成 `~/.local/bin/usagebar.exe`。
-2. 把那個 repo 的 `app/mods/agent-usage/` 裡的 `main.js`、`model.js`、`layout-visibility.js`、`mod.json`、`usage.svg` 複製到 `~/.config/herdr-app/mods/agent-usage/`。
-3. 在同一個資料夾放兩個檔案。`local.json`，路徑換成自己的：
-
-   ```json
-   {
-     "binary": "C:/Users/<你>/.local/bin/usagebar.exe",
-     "configDir": "C:/Users/<你>/.config/herdr-app/mods/agent-usage"
-   }
-   ```
-
-   `config.toml`：
-
-   ```toml
-   [notify]
-   delivery = "external"
-
-   [ui]
-   providers = ["claude", "agy"]
-   ```
-
-   `delivery = "external"` 讓通知交給 c-tabs 跳。`providers` 是要看哪幾家，不寫就是全部。
-4. 在版面的 `panel-body` 的 `children` 加一個區塊：
-
-   ```json
-   { "id": "usage", "type": "block", "content": { "mod": "agent-usage" } }
-   ```
-
-macOS、Linux 用那個 repo 的 `scripts/herdr-app-install.sh install` 安裝（需要 Go）。它會多裝一個自己的 `agent-usage` 版面，不用切過去，做第 4 步就好。
-
-不要用量按鈕的話，刪掉 `usage` 那個區塊。
+要用量按鈕的話，另外裝 [c-usage](#c-usage)。
 
 ### c-agents、c-pane
 
@@ -718,6 +783,53 @@ powershell -ExecutionPolicy Bypass -File mods\c-sys\install.ps1
    ```
 
 要拿掉的話，刪掉 `c-sys` 那個區塊。
+
+### c-usage
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mods\c-usage\install.ps1
+```
+
+安裝程式會：
+
+- 下載 `usagebar` v0.5.33 到 `~/.local/bin/usagebar.exe`，核對 SHA-256，不符就不裝。已經有同一版就跳過。要放別的地方，加 `-Bin <路徑>`。
+- 複製 c-usage，並在同一個資料夾寫好 `local.json`（`usagebar` 和它的設定在哪）和 `config.toml`（`usagebar` 的設定）。這兩個檔已經有就不動。
+- 在目前版面的側邊面板（`c-git` 後面，沒有就 `changes` 後面）加一個 `c-usage` 區塊。版面裡有原作的 `agent-usage` 區塊的話，直接改成 `c-usage`。和 c-pr 一樣，現在用的是 herdr 內建版面的話，會先換到 `c-main`。
+
+「用量」按鈕和通知靠 c-tabs，要先裝 [c-tabs](#c-tabsc-spaces) 0.5.0 以上。Antigravity 的額度要再[接上 agy 的狀態列](#接上-agy-的狀態列)。
+
+**手動安裝**（macOS、Linux，沒有試過）：
+
+1. 照原作 README 的 herdr-app 一節裝 `usagebar`（`scripts/herdr-app-install.sh install`，需要 Go）。它會多裝原作自己的版面和 mod，不用切過去。
+2. 把 `mods/c-usage/` 裡的檔案（`install.ps1` 除外）複製到 `~/.config/herdr-app/mods/c-usage/`。
+3. 在同一個資料夾放 `local.json`，路徑換成自己的：
+
+   ```json
+   {
+     "binary": "/Users/<你>/.local/bin/usagebar",
+     "configDir": "/Users/<你>/.config/herdr-app/mods/c-usage"
+   }
+   ```
+
+   再放 `config.toml`：
+
+   ```toml
+   [notify]
+   delivery = "external"
+
+   [ui]
+   providers = ["claude", "agy"]
+   limit_percent = "used"
+   ```
+
+   `delivery = "external"` 讓通知交給 c-tabs 跳。
+4. 在自己版面的 `panel-body` 的 `children` 加一個區塊：
+
+   ```json
+   { "id": "usage", "type": "block", "content": { "mod": "c-usage" } }
+   ```
+
+要拿掉的話，刪掉 `usage` 那個區塊。
 
 ### k-chat
 
