@@ -1,6 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, focused, exec } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, focused, exec, nextCommand } from "herdr";
+import { postUsageToasts } from "./usage.js";
 
 // Same as the changes mod: the focused pane's folder, on its machine.
 function location() {
@@ -48,6 +49,12 @@ function findMod(node, mod) {
   return null;
 }
 
+// The Agent Usage panel, when the side panel holds one (the agent-usage mod is installed apart).
+const usageBlock = (root) => find(root, "panel-body")?.children?.find(n => n.content?.mod === "agent-usage") ?? null;
+
+// Show one child of the side panel's stack (the panel itself may be hidden).
+const showPanel = (child) => { run("layout.select", { stack: "panel-body", child }); run("layout.show", { id: "panel" }); };
+
 // The biggest nodes holding nothing but these mods: a column with only c-pr and c-issue
 // is one node, so hiding it gives back its whole width.
 function nodesOf(node, mods) {
@@ -75,6 +82,16 @@ export default class Tabs extends View {
   init(_props, cx) {
     this.git = null; this.gitAt = 0; this.gitBusy = false;
     cx.timer.every(1000, cx => this.pollGit(cx));
+    // A usage toast runs c-tabs.open-usage when clicked.
+    cx.spawn(async () => {
+      for (;;) {
+        if (await nextCommand() !== "open-usage") continue;
+        const usage = usageBlock(layout());
+        if (usage) showPanel(usage.id);
+      }
+    });
+    this.usageAt = 0; this.usageBusy = false;
+    cx.timer.every(15000, cx => this.pollUsage(cx));
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
@@ -94,6 +111,19 @@ export default class Tabs extends View {
       try { const git = await gitSummary(where); if (this.gitKey === key) this.git = git; }
       catch { if (this.gitKey === key) this.git = null; }
       finally { this.gitBusy = false; this.gitAt = Date.now(); cx.notify(); }
+    });
+  }
+
+  // Every 15 s, or every 60 s while the window is in the background. Only with a usage block in the layout.
+  pollUsage(cx) {
+    if (this.usageBusy || !usageBlock(layout())) return;
+    const now = Date.now();
+    if (window()?.active === false && now - this.usageAt < 60000) return;
+    this.usageBusy = true; this.usageAt = now;
+    cx.spawn(async () => {
+      try { await postUsageToasts("c-tabs.open-usage"); }
+      catch { /* the next tick tries again */ }
+      finally { this.usageBusy = false; }
     });
   }
 
@@ -132,7 +162,7 @@ export default class Tabs extends View {
         const stored = this.panels[space.id] ?? null, want = enabled.includes(stored) ? stored : null;
         if (want !== now) {
           this.pending = { want, until: Date.now() + 1000 };
-          if (want) { run("layout.select", { stack: "panel-body", child: want }); run("layout.show", { id: "panel" }); }
+          if (want) showPanel(want);
           else run("layout.hide", { id: "panel" });
           return;
         }
@@ -192,7 +222,8 @@ export default class Tabs extends View {
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const hasGit = Boolean(find(root, "c-git"));
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(hasGit ? ["c-git"] : [])];
+    const usage = usageBlock(root);
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(hasGit ? ["c-git"] : []), ...(usage ? [usage.id] : [])];
     this.syncPanel(space, panel, body, enabled);
     const g = this.git;
     const gitLabel = h_flex().gap(5).items_center().min_w(0)
@@ -206,7 +237,7 @@ export default class Tabs extends View {
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click(() => {
           if (on) run("layout.hide", { id: "panel" });
-          else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
+          else showPanel(id);
         }).child(svg(icon).size(14)).child(label);
     };
     // c-note sits in its own column, not in the side panel: the button only shows or hides it.
@@ -234,6 +265,7 @@ export default class Tabs extends View {
       .when(hasGit, el => el.child(panelButton("c-git", gitLabel, "mods/c-git/branch.svg")))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+      .when(Boolean(usage), el => el.child(panelButton(usage.id, "用量", "mods/agent-usage/usage.svg")))
       .when(github.length > 0, el => el.child(githubButton()))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/c-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/c-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
